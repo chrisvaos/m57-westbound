@@ -3,10 +3,10 @@ Writes ways.json, out.json and back.json (centreline each way), rail.json, bld.j
 import json,urllib.request,urllib.parse,time,math,heapq,sys,os
 nm,S=sys.argv[1:3]; C=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'passes.json')))[nm]; os.makedirs(S,exist_ok=True)
 def op(q):
-    for t in range(6):
-        u=('https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter')[t%2]
+    for t in range(60):
+        u=('https://overpass.kumi.systems/api/interpreter','https://overpass-api.de/api/interpreter')[t%3==2]
         try: return json.load(urllib.request.urlopen(urllib.request.Request(u,data=urllib.parse.urlencode({'data':q}).encode(),headers={'User-Agent':'terrain-build/1.0'}),timeout=110))['elements']
-        except Exception as e: err=e; time.sleep(5*(t+1))
+        except Exception as e: err=e; time.sleep(min(45,5*(t+1)))
     raise SystemExit(f'{nm}: overpass failed {err}')
 if not os.path.exists(S+'/ways.json'): json.dump(op('[out:json][timeout:100];way%s(%s);out tags geom qt;'%(C['ways'],','.join(map(str,C['bbox'])))),open(S+'/ways.json','w'))
 W=[w for w in json.load(open(S+'/ways.json')) if w.get('geometry')]; B={w['id']:w for w in W}; kx=111100*math.cos(math.radians(C['a'][0]))
@@ -44,6 +44,7 @@ pts=[(q[0],q[1]) for q in json.load(open(S+'/out.json'))][::3]; k=max(1,len(pts)
 for f,sel,r in(('rail','way["barrier"~"guard_rail|wall|jersey_barrier|cable_barrier"]',30),('bld','way["building"]',300)):
     if os.path.exists(f'{S}/{f}.json'): continue
     e={}
+    k=min(k,90)   # small pieces: the server gives up on long roads through towns
     for i in range(0,len(pts),k): e.update({x['id']:x for x in op('[out:json][timeout:100];%s(around:%d,%s);out tags geom;'%(sel,r,','.join(f'{a},{b}' for a,b in pts[i:i+k+1])))})
     json.dump(list(e.values()),open(f'{S}/{f}.json','w')); print(nm,f,len(e))
 from collections import Counter

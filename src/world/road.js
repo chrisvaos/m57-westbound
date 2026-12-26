@@ -14,10 +14,10 @@ const box = (a, k) => { const n = a.length, o = new Float32Array(n); let s = 0; 
 const DIG = [.45, .50];
 export class Carriageway {
   static async load(j, step, top = {}) {
-    const r = new Carriageway(); r.n = j.n; r.step = step; r.bare = !!top.bare; r.FR = top.fr;
+    const r = new Carriageway(); r.n = j.n; r.step = step; r.bare = !!top.bare; r.rails = top.reg === 'es'; /* the A-397 is railed at almost every drop */ r.FR = top.fr;
     const [x, y, z, lanes, v, fl, L, R, e, WL, join, SL, SR, oi] = await Promise.all([unz(j.x, Int32Array), unz(j.y, Int32Array), unz(j.z, Int32Array), unz(j.lanes, Uint8Array), unz(j.v, Uint8Array), unz(j.fl, Uint8Array), unz(j.L, Uint16Array), unz(j.R, Uint16Array), unz(j.e, Int16Array), unz(j.WL, Uint16Array), unz(j.join, Uint8Array), unz(j.SL, Uint16Array), unz(j.SR, Uint16Array), unz(j.oi, Int32Array)]);
     r.X = cum(x, 0.01); const yy = cum(y, 0.01); r.Z = yy.map(q => -q); r.Y = Float64Array.from(z, q => q / 1000); r.lanes = lanes; r.vlim = v; r.fl = fl; r.L = scale(L, .01); r.R = scale(R, .01); r.e = scale(e, 1e-4); r.WL = scale(WL, .01); r.join = join; r.oi = oi;
-    const n = r.n, h = (a) => { const o = new Float32Array(n * 5); for (let k = 0; k < 5; k++) for (let i = 0; i < n; i++) o[i * 5 + k] = a[k * n + i] / 20 + (top.zb || 1000); return o; }; r.SL = h(SL); r.SR = h(SR);
+    const n = r.n, h = (a) => { const o = new Float32Array(n * 5); for (let k = 0; k < 5; k++) for (let i = 0; i < n; i++) o[i * 5 + k] = a[k * n + i] / 20 + (top.zb ?? 1000); return o; }; r.SL = h(SL); r.SR = h(SR);
     if (j.hl) { const [hl, hr, ct, ow, share, pf, pb] = await Promise.all([unz(j.hl, Int16Array), unz(j.hr, Int16Array), unz(j.ct, Uint16Array), unz(j.ow, Uint16Array), unz(j.share, Uint8Array), unz(j.pf, Uint8Array), unz(j.pb, Uint8Array)]); Object.assign(r, { hl: scale(hl, .01), hr: scale(hr, .01), ct: scale(ct, .01), ow: scale(ow, .01), share, pf, pb, two: true }); }
     else { r.ct = r.ow = new Float32Array(n); r.share = r.pf = r.pb = new Uint8Array(n); r.two = false; }
     r.finish(); return r;
@@ -37,7 +37,7 @@ export class Carriageway {
       if (f & 1) { br[i] = bl[i] = 0.15; tr[i] = tl[i] = 2; continue; }
       // the high passes really have very little guardrail: only the outside of tight bends above a steep drop
       if (this.bare) { let k = 0; for (let m = max(0, i - 3); m <= min(n - 1, i + 3); m++) if (abs(K[m]) > abs(k)) k = K[m]; if (k > 1 / 55 && (this.SR[q + 1] < z - 2.5 || this.SR[q + 2] < z - 6)) { br[i] = .5; tr[i] = 1; } if (k < -1 / 55 && !this.join[i] && (this.SL[q + 1] < z - 2.5 || this.SL[q + 2] < z - 6)) { bl[i] = .5; tl[i] = 1; } continue; }
-      if (this.two) { if (this.SR[q + 1] < z - 4 || this.SR[q + 2] < z - 9) { br[i] = .5; tr[i] = 1; } if (!this.join[i] && (this.SL[q + 1] < z - 4 || this.SL[q + 2] < z - 9)) { bl[i] = .5; tl[i] = 1; } if (this.join[i] && this.vlim[i] >= 50 && this.WL[i] < 7.5) { bl[i] = max(.25, this.WL[i] / 2 - .3); tl[i] = 2; } continue; }
+      if (this.two) { const g1 = this.rails ? 2.2 : 4, g2 = this.rails ? 4.5 : 9; if (this.SR[q + 1] < z - g1 || this.SR[q + 2] < z - g2) { br[i] = .5; tr[i] = 1; } if (!this.join[i] && (this.SL[q + 1] < z - g1 || this.SL[q + 2] < z - g2)) { bl[i] = .5; tl[i] = 1; } if (this.join[i] && this.vlim[i] >= 50 && this.WL[i] < 7.5) { bl[i] = max(.25, this.WL[i] / 2 - .3); tl[i] = 2; } continue; }
       if (this.SR[q + 2] < z - 1.8 || this.SR[q + 3] < z - 5 || this.SR[q + 3] > z + 7) { br[i] = 0.6; tr[i] = 1; }
       if (this.join[i]) { if (this.WL[i] < 7.5) { bl[i] = max(0.25, this.WL[i] / 2 - .3); tl[i] = 2; } else if (this.WL[i] < 17) { bl[i] = this.WL[i] / 2; tl[i] = 4; } else if (abs(this.SL[q + 4] - z) > 4) { bl[i] = .6; tl[i] = 1; } }
       else if (this.SL[q + 2] < z - 1.8 || this.SL[q + 3] < z - 5 || this.SL[q + 3] > z + 7) { bl[i] = 0.6; tl[i] = 1; }
@@ -144,7 +144,7 @@ export class Carriageway {
   }
 }
 export class Route {
-  static async load(j) { const r = new Route(); Object.assign(r, { sections: j.sections, exits: j.exits, tunnels: j.tunnels, stateLine: j.stateLine, step: j.step, id: j.id || 'i70', roads: j.roads || null, nosemi: !!j.nosemi, dirt: j.id === 'kebler', summit: j.summit || null }); [r.wb, r.eb] = await Promise.all([Carriageway.load(j.wb, j.step, j), Carriageway.load(j.eb, j.step, j)]); r.wb.FR = r.eb.FR = j.fr;
+  static async load(j) { const r = new Route(); Object.assign(r, { sections: j.sections, exits: j.exits, tunnels: j.tunnels, stateLine: j.stateLine, step: j.step, id: j.id || 'i70', roads: j.roads || null, nosemi: !!j.nosemi, dirt: j.id === 'kebler', summit: j.summit || null, reg: j.reg || '', sea: !!j.sea, kmh: !!j.kmh }); if (r.kmh) for (const q of r.roads) q.mp *= 1.609344; [r.wb, r.eb] = await Promise.all([Carriageway.load(j.wb, j.step, j), Carriageway.load(j.eb, j.step, j)]); r.wb.FR = r.eb.FR = j.fr;
     if (r.wb.two) { const a = r.wb, b = r.eb; for (let i = 0; i < b.n; i++) if (b.share[i]) { const k = b.oi[i]; b.bL[i] = a.bR[k]; b.tL[i] = a.tR[k]; b.bR[i] = a.bL[k]; b.tR[i] = a.tL[k]; } } return r; }
-  milepost(s) { if (this.roads) { const r = this.roads.find(q => s < q.s1) || this.roads[this.roads.length - 1]; return { state: r.road, mp: r.mp + r.dir * (s - r.s0) / 1609.344 }; } return s < this.stateLine ? { state: 'CO', mp: (this.stateLine - s) / 1609.344 - 0.9 } : { state: 'UT', mp: 231.7 - (s - this.stateLine) / 1609.344 }; }
+  milepost(s) { if (this.roads) { const r = this.roads.find(q => s < q.s1) || this.roads[this.roads.length - 1]; return { state: r.road, mp: r.mp + r.dir * (s - r.s0) / (this.kmh ? 1000 : 1609.344) }; } return s < this.stateLine ? { state: 'CO', mp: (this.stateLine - s) / 1609.344 - 0.9 } : { state: 'UT', mp: 231.7 - (s - this.stateLine) / 1609.344 }; }
 }

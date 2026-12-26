@@ -5,10 +5,10 @@ from geo import *
 from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter
 from multiprocessing import Pool
-mode,WORK,SRC,OUT=sys.argv[1:5]; W=np.load(WORK); T1=4096; T0=1024; T2=32768
+mode,WORK,SRC,OUT=sys.argv[1:5]; W=np.load(WORK); BASE=float(W['tb']) if 'tb' in W else 1000.; T1=4096; T0=1024; T2=32768
 b64=lambda a:base64.b64encode(zlib.compress(a.tobytes(),9)).decode()
 def hq(h):   # 0.1 m quantised, horizontally then vertically delta coded
-    q=np.round((np.clip(h,1000,4800)-1000)*10).astype(np.int32); d=np.diff(q,axis=1,prepend=0); d[:,0]=np.diff(q[:,0],prepend=0); return b64(d.astype('<i2'))
+    q=np.round((np.clip(h,BASE,BASE+3800)-BASE)*10).astype(np.int32); d=np.diff(q,axis=1,prepend=0); d[:,0]=np.diff(q[:,0],prepend=0); return b64(d.astype('<i2'))
 P={n:W[f'{n}_P'] for n in('wb','eb')}; n1=int(W['end']//10)+350; P['wb']=P['wb'][:n1]
 trees={n:cKDTree(P[n]) for n in P}; both=cKDTree(np.concatenate([P['wb'],P['eb']]))
 FR=np.array([0,.08,.2,.42,.7,1.])
@@ -34,7 +34,9 @@ PAL={(70,107,159):11,(209,222,248):12,(222,197,197):21,(217,146,130):22,(235,0,0
 PK=np.array(list(PAL)); PV=np.array(list(PAL.values()))
 def nlcd(x0,y0):
     p=f'{CACHE}/nlcd/{x0}_{y0}.png'; os.makedirs(os.path.dirname(p),exist_ok=True)
-    g=(np.arange(128)+.5)*32; X,Y=np.meshgrid(x0+g,y0+g); lon,lat=inv(X,Y); b=(lon.min()-.001,lat.min()-.001,lon.max()+.001,lat.max()+.001)
+    g=(np.arange(128)+.5)*32; X,Y=np.meshgrid(x0+g,y0+g); lon,lat=inv(X,Y)
+    if REG=='ronda': return worldcover(lon,lat)
+    b=(lon.min()-.001,lat.min()-.001,lon.max()+.001,lat.max()+.001)
     if not os.path.exists(p):
         u='https://www.mrlc.gov/geoserver/mrlc_display/NLCD_2021_Land_Cover_L48/wms?service=WMS&version=1.1.1&request=GetMap&layers=NLCD_2021_Land_Cover_L48&styles=&srs=EPSG:4326&bbox=%f,%f,%f,%f&width=200&height=160&format=image/png'%b
         for k in range(4):
@@ -96,7 +98,7 @@ if __name__=='__main__':
         print('done',time.time()-t); json.dump([list(k) for k in nk],open(f'{OUT}/index.json','w'))
     if mode=='farh':
         with Pool(4) as p: r=p.map(ring,rk,8); f=p.map(l2,fk)
-        json.dump(dict(l1={f'{a}_{b}':h for (a,b),h in r},l2={f'{a}_{b}':h for (a,b),h in f},near=[f'{a}_{b}' for a,b in nk]),open(f'{OUT}/far.json','w')); print(len(rk),len(fk),os.path.getsize(f'{OUT}/far.json')/1e6)
+        json.dump(dict(zb=BASE,l1={f'{a}_{b}':h for (a,b),h in r},l2={f'{a}_{b}':h for (a,b),h in f},near=[f'{a}_{b}' for a,b in nk]),open(f'{OUT}/far.json','w')); print(len(rk),len(fk),os.path.getsize(f'{OUT}/far.json')/1e6)
     if mode=='farimg':
         with Pool(3) as p: list(p.imap_unordered(farimg,fk[part::parts]))
         print('far img',len(fk))

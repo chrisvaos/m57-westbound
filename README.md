@@ -10,6 +10,7 @@ A browser driving simulator about one engine: BMW's M57 straight-six diesel. Ten
 
 - **I-70 westbound** from Golden, Colorado to Green River, Utah, in sections, on surveyed alignment and elevation.
 - **Bonus roads:** McClure Pass, Pikes Peak, Independence Pass, Loveland Pass, Berthoud Pass, and Kebler Pass as a dirt rally course.
+- **Further afield:** US 6 across northern Pennsylvania (Wellsboro to Coudersport), the Overseas Highway in Florida (Key Largo to Key West), and the A-397 in Spain (San Pedro de Alcántara to Ronda), with local signs, plants, speed units and sea-level air.
 - **Four tyre models** you can switch between: Pacejka Magic Formula, brush, TMeasy and LuGre.
 - **An engine model** that computes torque from trapped air, fuel and friction, so altitude, turbo lag, smoke limits and heat all show up while you drive.
 - **Tunes and parts** set to the figures their makers publish, with a link to each source in the garage.
@@ -34,6 +35,8 @@ The in-game **Sources** tab lists where the numbers come from and which ones are
 **Roads, buildings, barriers and signs:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL](https://opendatacommons.org/licenses/odbl/). The road files in `data/` are derived from OpenStreetMap and are available under the same licence.
 
 **Terrain:** USGS 3DEP and other sources through [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). **Imagery:** USGS. **Land cover:** [NLCD 2021](https://www.mrlc.gov/).
+
+**Spain:** heights (MDT05, MDT25) and aerial photos (PNOA) [CC BY 4.0 scne.es](https://www.scne.es/), Instituto Geográfico Nacional. Land cover: [ESA WorldCover 2021](https://esa-worldcover.org/), CC BY 4.0, © ESA WorldCover project, contains modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium.
 
 **3D rendering:** [three.js](https://threejs.org/), MIT.
 

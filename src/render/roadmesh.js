@@ -5,9 +5,9 @@ const { abs, max, min, floor, PI, sin, cos } = Math;
 export function roadMaterial() {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0 });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uSnow: U.snow, uWet: U.wet, uOrg: U.org, uBeam: U.beam, uBdir: U.bdir });
+    Object.assign(s.uniforms, { uSnow: U.snow, uWet: U.wet, uOrg: U.org, uBeam: U.beam, uBdir: U.bdir, uTone: U.tone, uEU: U.eu });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aR;attribute vec4 aQ;attribute vec3 aP;varying vec4 vR;varying vec4 vQ;varying vec3 vP;varying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=aR;vQ=aQ;vP=aP;vW=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vR;varying vec4 vQ;varying vec3 vP;varying vec3 vW;uniform float uSnow,uWet;uniform vec3 uOrg;float wetK;float mk;' + NOISE + BEAM + `
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vR;varying vec4 vQ;varying vec3 vP;varying vec3 vW;uniform float uSnow,uWet;uniform vec3 uOrg;uniform float uEU;float wetK;float mk;' + NOISE + BEAM + `
       float ln(float x,float w){float f=max(fwidth(x),1e-4);return 1.-smoothstep(w-f*.5,w+f*.9,abs(x));}`)
       .replace('#include <map_fragment>', `
       float s=vR.x,d=vR.y,hl=vR.z,hr=vR.w,wd=hl+hr,x=hl-d,ct=vQ.z,ow=vQ.w,lo=-(ct+ow);bool two=ow>.1;vec2 p=vec2(d,s),wp=vW.xz+mod(uOrg.xz,1024.);float dist=length(vW-cameraPosition);float nr=1.-smoothstep(15.,140.,dist);
@@ -20,7 +20,7 @@ export function roadMaterial() {
       if(two){for(float i=1.;i<4.;i++){float e=i*3.6576;if(e<ow-2.75)mk=max(mk,ln(x+ct+e,.06)*da);}wr=max(wr,ln(x-lo-.02,.075));
         if(ct>1.2){float a=max(ln(x-.09,.055),ln(x+ct+.09,.055)),b=max(ln(x+.11,.055),ln(x+ct-.11,.055))*da;yl=max(a,b);}
         else{float A=step(.5,vP.x),B=step(.5,vP.y);yl=A*B>.5?ln(x,.055)*da:max(ln(x-.10,.055)*mix(1.,da,A),ln(x+.10,.055)*mix(1.,da,B));}}
-      mk=max(mk,wr);float dirt=step(1.5,vP.z);mk*=1.-dirt;yl*=1.-dirt;vec3 lc=vec3(.80,.80,.77);if(yl>mk){lc=vec3(.78,.50,.07);mk=yl;}mk*=wear;c=mix(c,lc,mk*.93);
+      mk=max(mk,wr);float dirt=step(1.5,vP.z);mk*=1.-dirt;yl*=1.-dirt;vec3 lc=vec3(.80,.80,.77);if(yl>mk){lc=mix(vec3(.78,.50,.07),lc,uEU);mk=yl;}mk*=wear;c=mix(c,lc,mk*.93);
       if(dirt>.5){float w=hl+ct+ow+hr,u=(d+hr)/w,a=fbm(p*vec2(.8,.06)+7.),t1=0.;for(float k=0.;k<4.;k++){float q=(u-(.17+.22*k+(vn(vec2(s*.02,k*9.))-.5)*.03))*w;t1=max(t1,exp(-q*q*5.));}
         c=mix(vec3(.215,.158,.103),vec3(.325,.250,.172),fbm(wp*.05)*.5+a*.5);c=mix(c,vec3(.375,.300,.215),t1*.6);c*=1.+(vn(wp*23.)-.5)*.42*nr*(1.-t1*.6)+(vn(wp*71.)-.5)*.62*(1.-smoothstep(3.,34.,dist));
         c*=1.-.10*smoothstep(.45,.9,vn(vec2(d*.35,s*1.6)))*(1.-smoothstep(20.,90.,dist));c=mix(c,vec3(.24,.19,.125),smoothstep(w*.5-.9,w*.5,abs(d+hr-w*.5))*.6);c=mix(c,c*.62,uWet*(1.-step(.01,uSnow)));}
@@ -33,7 +33,7 @@ export function roadMaterial() {
 }
 export function stripMaterial() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, { uSnow: U.snow, uWet: U.wet, uOrg: U.org, uBeam: U.beam, uBdir: U.bdir });
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, { uSnow: U.snow, uWet: U.wet, uOrg: U.org, uBeam: U.beam, uBdir: U.bdir, uTone: U.tone, uEU: U.eu });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aT;varying float vT;varying vec3 vW;varying vec3 vNw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvT=aT;vNw=normal;vW=(modelMatrix*vec4(position,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vT;varying vec3 vW;varying vec3 vNw;uniform float uSnow,uWet;uniform vec3 uOrg;' + NOISE + BEAM).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*beamK(vW);').replace('#include <color_fragment>', `#include <color_fragment>
       vec2 p=vW.xz+mod(uOrg.xz,1024.);float dist=length(vW-cameraPosition),nr=1.-smoothstep(20.,260.,dist);float n=fbm(p*.5),n2=fbm(p*3.1);float steep=1.-smoothstep(.70,.86,abs(vNw.y));

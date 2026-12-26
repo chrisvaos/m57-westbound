@@ -7,7 +7,7 @@ from geo import *
 import scipy.sparse as sp, scipy.sparse.linalg as sl
 from scipy.spatial import cKDTree
 NAME,SRC,OUT,WORK=sys.argv[1:5]; CFG=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'roads.json')))[NAME]; DS=5.0; LW=3.6576; MI=1609.344
-WAY={w['id']:w['tags'] for w in json.load(open(f'{SRC}/ways.json'))}
+_W=[w for w in json.load(open(f'{SRC}/ways.json')) if w.get('geometry')]; WAY={w['id']:w['tags'] for w in _W}; GEO={w['id']:w['geometry'] for w in _W}
 def whit(y,w,lam):
     n=len(y); D=sp.eye(n,format='csc')
     for _ in range(3): D=D[1:]-D[:-1]
@@ -23,6 +23,7 @@ grow=lambda m,k:np.convolve(m,np.ones(2*k+1),'same')>0
 def num(t,d): 
     try: return int(str(t).split()[0].split(';')[0])
     except Exception: return d
+def mph(t,d): v=num(t,d); return round(v/1.609344) if CFG.get('kmh') and v else v
 def load(fn):
     p=json.load(open(fn)); x,y=fwd(np.array([q[1] for q in p]),np.array([q[0] for q in p])); w=[q[2] for q in p]; k=np.r_[True,np.hypot(np.diff(x),np.diff(y))>.5]; x,y=x[k],y[k]; w=[a for a,b in zip(w,k) if b]
     for i in range(len(w)-2,-1,-1): w[i]=w[i+1] if w[i] is None else w[i]
@@ -33,10 +34,17 @@ def load(fn):
     for L,tol in ((110,.55),(190,.7),(320,.8)): Q=whit(P,np.ones(n),(L/2/np.pi/DS)**6); r=np.hypot(*(Q-P).T); m=np.convolve(np.pad(np.maximum.reduce([np.roll(r,k) for k in range(-12,13)]),12,'edge'),np.ones(25)/25,'valid'); b=np.clip((tol-m)/(tol*.6),0,1); b=b*b*(3-2*b); P=P*(1-b[:,None])+Q*b[:,None]
     P=whit(P,np.ones(n),(SO/2/np.pi/DS)**6); print(fn,'shift max',np.abs(P-q).max().round(1),'rms',np.sqrt(((P-q)**2).sum(1).mean()).round(2)); a=np.clip(np.searchsorted(s,S,side='left'),1,len(s)-1)
     s2=np.r_[0,np.cumsum(np.hypot(*np.diff(P,axis=0).T))]; m=int(s2[-1]/DS)+1; S2=np.arange(m)*DS; idx=np.clip(np.round(np.interp(S2,s2,np.arange(n))).astype(int),0,n-1); P=np.stack([np.interp(S2,s2,P[:,j]) for j in(0,1)],1); P=whit(P,np.ones(m),6.)
-    T=[WAY[w[a[i]]] for i in idx]; one=np.array([t.get('oneway') in('yes','1') for t in T]); tot=np.array([num(t.get('lanes'),2) for t in T]); v=np.array([num(t.get('maxspeed'),CFG.get('vdef',0)) for t in T]); dirt=np.array([bool(CFG.get('dirt')) and t.get('surface') not in('paved','asphalt','concrete','chipseal') for t in T]); br=np.array([bool(t.get('bridge')) for t in T])
+    T=[WAY[w[a[i]]] for i in idx]; one=np.array([t.get('oneway') in('yes','1') for t in T]); tot=np.array([num(t.get('lanes'),2) for t in T]); v=np.array([mph(t.get('maxspeed'),CFG.get('vdef',0)) for t in T]); dirt=np.array([bool(CFG.get('dirt')) and t.get('surface') not in('paved','asphalt','concrete','chipseal') for t in T]); br=np.array([bool(t.get('bridge')) for t in T])
     for i in range(1,m):
         if v[i]==0: v[i]=v[i-1]
-    return dict(P=P,one=one,tot=tot,v=v,br=br,dirt=dirt)
+    # mapped passing zones, seen from this direction of travel: 'forward' and 'backward' follow the way as drawn
+    kk=lambda q:(round(q['lat'],7),round(q['lon'],7)); R=[(round(q[0],7),round(q[1],7)) for q in p]; R=[q for q,b in zip(R,k) if b]; IX={}; ov=np.zeros(len(R),bool)
+    for i in range(1,len(R)):
+        t=WAY[w[i]]; o=t.get('overtaking')
+        if not o: continue
+        if w[i] not in IX: IX[w[i]]={kk(g):j for j,g in enumerate(GEO[w[i]])}
+        f=IX[w[i]].get(R[i],0)>IX[w[i]].get(R[i-1],0); ov[i]=o=='both' or o==('forward' if f else 'backward')
+    return dict(P=P,one=one,tot=tot,v=v,br=br,dirt=dirt,ov=np.array([ov[a[i]] for i in idx]))
 def geom(a):
     d=np.gradient(a['P'],DS,axis=0); a['h']=np.unwrap(np.arctan2(d[:,1],d[:,0])); a['k']=np.gradient(a['h'],DS); a['N']=np.stack([-np.sin(a['h']),np.cos(a['h'])],1)
 def fill(m,k):  # drop runs shorter than k samples
@@ -53,9 +61,19 @@ def prof(a,L):
     n=len(a['P']); vv=a['v']; rv=np.interp(vv,[15,25,35,45,55,65],[180,600,1000,1700,2600,3600]); rv=np.convolve(np.pad(rv,20,'edge'),np.ones(41)/41,'valid'); gm=CFG['gmax']
     z=sample('dem',14,a['P'][:,0],a['P'][:,1]).astype(float); raw=z.copy(); w=np.where(grow(a['br'],4),1e-5,1.); m=np.r_[False,w<1e-3,False]; c=np.flatnonzero(np.diff(m.astype(int)))
     for i,j in zip(c[::2],c[1::2]): z[i:j]=np.interp(np.arange(i,j),[max(i-1,0),min(j,len(z)-1)],[z[max(i-1,0)],z[min(j,len(z)-1)]]); w[i:j]=.05
+    if CFG.get('deck'):   # long bridges climb off the bank to a level deck, and the ones with a ship channel have a hump; surveys leave the decks out
+        for i,j in zip(c[::2],c[1::2]):
+            l=(j-i)*DS; t=np.minimum(np.arange(j-i),np.arange(j-i)[::-1])*DS
+            if l>150: z[i:j]=np.maximum(z[i:j],np.minimum(CFG['deck'],np.minimum(z[i],z[j-1])+t*.022)); w[i:j]=.3
+        for la,lo,top in CFG.get('humps',[]):
+            hx,hy=fwd(np.array([lo]),np.array([la])); d=np.hypot(a['P'][:,0]-hx,a['P'][:,1]-hy); k=int(d.argmin())
+            if d[k]>400: continue
+            i=max(0,k-300); j=min(len(z),k+300); t=np.maximum(0,np.abs(np.arange(i,j)-k)*DS-50); z[i:j]=np.maximum(z[i:j],np.where(a['br'][i:j],top-t*.036,-9)); w[i:j]=np.maximum(w[i:j],.3)
+    if CFG.get('deck'): z=np.maximum(z,1.5)   # causeways stand clear of the water
     w0=w.copy()
     for _ in range(4): f=bounded(z,w,L*1.5,gm,rv); r=np.abs(z-f); w=np.where(w0<.5,w0,1/(1+(r/1.5)**2))
-    return bounded(z,w,L,gm,rv),raw
+    f=bounded(z,w,L,gm,rv)
+    return (box(np.maximum(f,1.2),6) if CFG.get('deck') else f),raw
 out['z'],raw=prof(out,230.); g=np.gradient(out['z'],DS); print('len mi',len(out['P'])*DS/MI,'elev ft',out['z'].min()*3.281,out['z'].max()*3.281,'grade',g.min(),g.max(),'min R',1/np.abs(out['k']).max(),'crest min R',1/max(1e-9,-np.gradient(g,DS).min()),'resid rms',np.sqrt(np.mean((raw-out['z'])**2)))
 # --- cross-section of the travelled direction ---
 ST=2; sm=lambda a,k:box(box(a,k),k)
@@ -93,6 +111,10 @@ def sight(P,z,h,v,need):
     return ok
 need=lambda v:np.interp(v,[25,35,45,55,65],[137,168,213,274,335]); ph=A['h']
 pf=sight(A['P'],A['z'],ph,A['v'],need); pb=sight(A['P'][::-1],A['z'][::-1],ph[::-1]+np.pi,A['v'][::-1],need)[::-1]
+if CFG.get('ovt')=='mapped':
+    from scipy.spatial import cKDTree
+    B=cKDTree(back['P']); pf=fill(A['ov'],6); pb=fill(back['ov'][B.query(A['P'])[1]],6)
+elif 'ovt' in CFG: k=(A['v']>=CFG['ovt'])&~grow(A['br'],12); pf&=k; pb&=k
 z2=share&(lan==1)&(opp==1)&(ct<.05)&~town; pf=fill(pf&z2,13)&z2; pb=fill(pb&z2,13)&z2; pf=pf&~A['dirt']; pb=pb&~A['dirt']; A['pf']=np.where(share&(lan==2)&(opp==1),0,pf); A['pb']=pb; print('passing allowed forward %.0f%% back %.0f%% of two-lane'%(100*pf[z2].sum()/max(1,z2.sum()),100*pb[z2].sum()/max(1,z2.sum())))
 A['dirt']=fill(A['dirt'],25); A['fl']=A['br']*1+A['dirt']*8   # 8 = gravel surface
 # --- opposite direction: own carriageway where divided, mirrored onto the shared pavement elsewhere ---
@@ -132,5 +154,6 @@ def pack(a):
     for k,m,t in(('lanes',1,'u1'),('v',1,'u1'),('fl',1,'u1'),('L',100,'<u2'),('R',100,'<u2'),('e',1e4,'<i2'),('WL',100,'<u2'),('join',1,'u1'),('hl',100,'<i2'),('hr',100,'<i2'),('ct',100,'<u2'),('ow',100,'<u2'),('share',1,'u1'),('pf',1,'u1'),('pb',1,'u1')): r[k]=d(a[k],m,t)
     return r
 assert min(A['z'].min(),E['z'].min())>ZB+60 and max(A['SL'].max(),A['SR'].max(),E['SL'].max(),E['SR'].max())<ZB+3270,'height range'
-json.dump(dict(id=NAME,zb=ZB,bare=CFG.get('bare',0),nosemi=CFG.get('nosemi',0),step=10,fr=list(FR),sw=SW,stateLine=1e12,roads=road,summit=[summit]+CFG['summit'],sections=sec,exits=ex,tunnels=[],wb=pack(A),eb=pack(E)),open(OUT,'w')); print('MB',os.path.getsize(OUT)/1e6)
-np.savez(WORK,end=n*10,**{f'{q}_{k}':C[q][k] for q in C for k in('P','N','z','L','R','SL','SR','WL','fl','join')})
+TB=ZB if 'reg' in CFG else 1000
+json.dump(dict(id=NAME,zb=ZB,reg=CFG.get('reg',''),sea=CFG.get('sea',0),kmh=CFG.get('kmh',0),bare=CFG.get('bare',0),nosemi=CFG.get('nosemi',0),step=10,fr=list(FR),sw=SW,stateLine=1e12,roads=road,summit=[summit]+CFG['summit'],sections=sec,exits=ex,tunnels=[],wb=pack(A),eb=pack(E)),open(OUT,'w')); print('MB',os.path.getsize(OUT)/1e6)
+np.savez(WORK,end=n*10,tb=TB,**{f'{q}_{k}':C[q][k] for q in C for k in('P','N','z','L','R','SL','SR','WL','fl','join')})

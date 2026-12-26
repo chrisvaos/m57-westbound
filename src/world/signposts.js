@@ -18,9 +18,12 @@ const PASS = {
   pikes: { deer: [[1500, 4]], elk: [[11800, 3]], bear: [[4700, 0]], sheep: [[21100, 4]], rock: [[13100, 2], [18300, 2], [22900, 3], [26500, 2]], bigfoot: [[6100]], uphill: [[900], [13900]], nogas: [[500]], treeline: [[18890]], low: [[20250]], elev: true },
   kebler: { elk: [[6800, 6], [27500, 5]], deer: [[1500, 5], [42500, 4]], bear: [[21800, 5]], lion: [[37200, 0]], moose: [[14600, 4]], cattle: [[12600, 10], [31000, 6]], rock: [[8700, 2], [34800, 3], [44500, 2]], closed: [[3300]], low: [[11700], [33600]], narrow: [[29400]], dust: [[4600]] },
   berthoud: { elk: [[4300, 5], [34200, 4]], deer: [[1100, 6]], moose: [[24800, 8], [40600, 3]], bear: [[36200, 0]], sheep: [[7200, 0]], rock: [[9100, 2], [14800, 4]], avalanche: [[17400], [23800]], low: [[23100]], chain: [[13600]] },
+  pa6: { deer: [[6200, 6], [19800, 8], [40600, 10], [61800, 6]], bear: [[25600, 4], [52600, 5]], rock: [[22800, 1], [54200, 2]], low: [[59500], [60600]] },
+  keys: { keydeer: [[117600, 3], [121000, 2], [127000, 2]], evac: [[6200], [20400], [50300], [86200], [131000], [152600]], fish: [[65150], [44500]], span: [[55150, ['CHANNEL 5 BRIDGE']], [65230, ['LONG KEY BRIDGE']], [95000, ['SEVEN MILE BRIDGE']], [111600, ['BAHIA HONDA BRIDGE']]] },
+  ronda: { cattle: [[26600, 0], [35600, 0]], deer: [[10400, 0], [17600, 0], [23200, 0], [30400, 0]], rock: [[8600, 0], [13800, 0], [19400, 0], [27800, 0]] },
   loveland: { sheep: [[2900, 0]], elk: [[13600, 5]], moose: [[18200, 4]], deer: [[24600, 4]], bear: [[17200, 0]], rock: [[1900, 2], [7300, 3]], avalanche: [[1200], [6900]], low: [[6400]], hazmat: [[700]] }
 };
-const COUNTY = { i70: [[23500, 'CLEAR CREEK'], [76940, 'SUMMIT'], [115600, 'EAGLE'], [212310, 'GARFIELD'], [317860, 'MESA'], [423690, 'GRAND'], [534420, 'EMERY']], mcclure: [[24530, 'PITKIN'], [54330, 'GUNNISON'], [58060, 'PITKIN'], [60060, 'GUNNISON'], [101310, 'DELTA']], independence: [[37530, 'PITKIN']], berthoud: [[22710, 'GRAND']], loveland: [[6000, 'SUMMIT']] };
+const COUNTY = { i70: [[23500, 'CLEAR CREEK'], [76940, 'SUMMIT'], [115600, 'EAGLE'], [212310, 'GARFIELD'], [317860, 'MESA'], [423690, 'GRAND'], [534420, 'EMERY']], mcclure: [[24530, 'PITKIN'], [54330, 'GUNNISON'], [58060, 'PITKIN'], [60060, 'GUNNISON'], [101310, 'DELTA']], independence: [[37530, 'PITKIN']], berthoud: [[22710, 'GRAND']], pa6: [[33000, 'POTTER']], loveland: [[6000, 'SUMMIT']] };
 
 export function signposts(route, data = {}) {
   const wb = route.wb, id = route.id === 'i70' || !route.roads ? 'i70' : route.id, D = data[id] || {}, out = [], end = wb.n * 10 - 180, i70 = id === 'i70', tun = s => wb.fl[min(wb.n - 1, floor(s / 10))] & 2;
