@@ -94,7 +94,7 @@ const LUGRE = {
     // bristles are the longitudinal relaxation, so they see raw slip velocity; lateral keeps the carcass lag
     const vx = out.vsx, vy = V > 1 ? ky * V : ky * V + out.vsy * (1 - V), v = hypot(vx, vy), roll = max(0.02, V);
     const decay = 1 - t.fall * (1 - exp(-v / (t.kv * 1.0)));
-    const mx = B.Dx * 1.17 * decay / Fz, my = B.Dy * 1.18 * decay / Fz;
+    const mx = B.Dx * 1.25 * decay / Fz, my = B.Dy * 1.18 * decay / Fz;
     // sigma0 chosen so the linear range reproduces the measured slip stiffness: C = sigma0*Fz/kap
     const s0x = B.Cx / Fz * kap, s0y = B.Cy / Fz * kap;
     const g = v > 1e-6 ? 1 / hypot(vx / v / mx, vy / v / my) : mx, iv = v / g;

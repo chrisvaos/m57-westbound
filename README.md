@@ -28,7 +28,7 @@ Checks run with Node, for example `node test/validate.mjs` (acceleration, grip a
 
 ## What is measured and what is estimated
 
-The in-game **Sources** tab lists where the numbers come from and which ones are estimates. Many warning signs, some weights and centre-of-gravity heights, and some tune figures are estimates and are labelled that way.
+The in-game **About** tab lists where the numbers come from and which ones are estimates. Many warning signs, some weights and centre-of-gravity heights, and some tune figures are estimates and are labelled that way.
 
 ## Credits
 
