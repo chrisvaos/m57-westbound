@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>M57 Westbound</title>
+<meta name="claude:search" content="Driving simulator: BMW M57 diesels on the real I-70 westbound from Golden, Colorado to Green River, Utah, with bonus mountain passes and a dirt rally course">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="BMW M57 diesels on the surveyed I-70 westbound, Golden CO to Green River UT, with four selectable tyre models.">
+<meta property="og:title" content="M57 Westbound"><meta property="og:description" content="BMW M57 diesels on the real I-70 from Golden, Colorado to Green River, Utah, plus Pikes Peak, Independence, Loveland, Berthoud, McClure and Kebler. Free, in the browser."><meta property="og:type" content="website"><meta property="og:url" content="https://chrisvaos.github.io/m57-westbound/"><meta property="og:image" content="https://chrisvaos.github.io/m57-westbound/preview.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2c4 3 8 3 11 2 3 9 3 19-11 26C2 23 2 13 5 4c3 1 7 1 11-2z' fill='%23205a44' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="gl" aria-label="3D view of the road"></canvas>
+<div id="load"><div class="sign"><p class="ex">WEST</p><h1>M57 Westbound</h1><p id="lsub">Golden, CO to Green River, UT</p><div class="bar"><i id="bar"></i></div><p id="lmsg" role="status">Starting</p></div></div>
+<main id="menu" hidden></main>
+<section id="strip" hidden aria-label="Section picker"></section>
+<div id="hud" hidden></div>
+<div id="over" hidden></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

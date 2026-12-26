@@ -1,0 +1,17 @@
+// Reproduces instrumented road tests on a flat pad and compares with published figures.
+import { CARS, resolve } from '../src/data/cars.js'; import { Vehicle, flatRoad } from '../src/physics/vehicle.js'; import { TYRE_MODELS } from '../src/physics/tires.js';
+const MPH = 0.44704, IN = () => ({ throttle: 0, brake: 0, steer: 0 });
+export function accel(spec, model, alt = 0, max = 45) {
+  const c = new Vehicle(spec, (x, z, r) => { flatRoad()(x, z, r); r.h = alt; }, { model }); c.mode = 'S'; c.place(0, alt, 0, 0); const i = IN(); i.brake = 1; i.throttle = 1; for (let k = 0; k < 1200; k++) c.step(i); i.brake = 0; const z0 = c.p[2]; let t = 0, d, r = {}, ro = 0;
+  while (t < max) { c.step(i); t += .001; d = z0 - c.p[2]; if (!ro && d > .3048) { ro = t; } const v = c.vf, q = t - ro; if (!r.t60 && v > 60 * MPH) r.t60 = q; if (!r.t100 && v > 27.778) r.t100 = t; /* European 0-100 has no 1 ft rollout */ if (!r.t160 && v > 44.44) r.t160 = q; if (!r.qm && d > 402.34) { r.qm = q; r.trap = v / MPH; if (max < 46) break; } if (Number.isNaN(v)) throw 'NaN'; }
+  r.v = c.vf * 3.6; return r;
+}
+export function vmax(spec, model) { const c = new Vehicle(spec, flatRoad(), { model }); c.place(0, 0, 0, 0, 52); const i = IN(); i.throttle = 1; for (let k = 0; k < 70000; k++) c.step(i); return c.vf * 3.6; }
+export function brake(spec, model, v0) { const c = new Vehicle(spec, flatRoad(), { model }); for (const w of c.W) { w.st.Ts = w.st.Tc = 50; } c.place(0, 0, 0, 0, v0 * MPH + .3); const i = IN(); for (let k = 0; k < 300; k++) c.step(i); while (c.vf > v0 * MPH) c.step(i); const z = c.p[2]; i.brake = 1; let n = 0; while (c.vf > .1 && n++ < 9000) c.step(i); return (z - c.p[2]) / .3048; }
+export function skid(spec, model, R = 45.7) {   // slowly rising speed on constant radius, steering closed loop; returns max sustained lateral g
+  const c = new Vehicle(spec, flatRoad(), { model, aids: { dsc: 'off' } }); for (const w of c.W) { w.st.Ts = w.st.Tc = 55; } c.place(0, 0, 0, 0, 12); const i = IN(); let best = 0, e = 0, us, d0; for (let k = 0; k < 70000; k++) { const vt = 12 + k * .00016, r = Math.hypot(c.p[0] - R, c.p[2]), er = r - R, vR = (c.v[0] * (c.p[0] - R) + c.v[2] * c.p[2]) / r; e = Math.max(-.9, Math.min(.9, e + (er * .02 + vR * .06) * .001)); i.steer = Math.max(-1, Math.min(1, c.s.car.wb / R * 16 / 7.9 + e + er * .10 + vR * .10)); i.throttle = Math.max(0, Math.min(1, (vt - c.vf) * .5 + .12)); c.step(i); if (Math.abs(er) < 1.0 && k > 6000) { const g = c.vf ** 2 / r / 9.80665; if (g > best) best = g; } if (Math.abs(er) > 6) break; } return best; }
+const f = (x, n = 1) => x === undefined ? '-' : x.toFixed(n), rg = a => a ? (a[0] === a[1] ? `${a[0]}` : `${a[0]}-${a[1]}`) : '-';
+if (process.argv[1].endsWith('validate.mjs')) {
+  const only = process.argv[2]?.split(','), models = (process.argv[3] || 'mf').split(',');
+  for (const m of models) { console.log('\n== ' + TYRE_MODELS[m].name); for (const c of CARS) if (!only || only[0] === 'all' || only.includes(c.id)) { const s = resolve(c, {}), a = accel(s, m), p = c.pub, vm = m === 'mf' ? vmax(s, m) : 0; console.log(`${c.id.padEnd(6)} 0-60 ${f(a.t60)} [${rg(p.t60)}]  0-100 ${f(a.t100)} [${rg(p.t100)}]  1/4 ${f(a.qm)}@${f(a.trap, 0)} [${rg(p.qm)}@${rg(p.trap)}]  vmax ${f(vm, 0)} [${p.vmax}]  skid ${f(skid(s, m), 2)}g [${rg(p.g)}]  60-0 ${f(brake(s, m, 60), 0)} [${p.b60 || '-'}] 70-0 ${f(brake(s, m, 70), 0)} [${p.b70 || '-'}] ft`); } }
+}

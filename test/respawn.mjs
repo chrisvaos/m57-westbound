@@ -1,0 +1,17 @@
+// A car put back on the road must never land in, or right in front of, another vehicle. usage: respawn.mjs [route.json ...]
+import fs from 'fs'; import { Route } from '../src/world/road.js'; import { Traffic, KIND, laneOff, clearSpot } from '../src/world/traffic.js';
+let bad = 0; const NONE = process.argv.includes('--old');
+for (const f of process.argv.slice(2).filter(a => a[0] !== '-').concat(process.argv.length < 3 ? ['route.json', 'mcclure/route.json'] : [])) {
+  const R = await Route.load(JSON.parse(fs.readFileSync(new URL('../data/' + f, import.meta.url)))), cw = R.wb; let n = 0, inside = 0, struck = 0, none = 0, far = 0, spawnIn = 0, moved = [];
+  for (const [q, S] of R.sections.entries()) for (const dens of [14, 28]) for (let rep = 0; rep < +(process.env.REP || 3); rep++) {
+    const T = new Traffic(R, dens), me = { s: S.s0 + 300 + Math.random() * Math.max(100, S.s1 - S.s0 - 2500), d: 0, v: 25, len: 4.8 }, riv = [0, 1, 2].map(k => ({ s: me.s + 200 + k * 450, d: laneOff(cw, Math.floor(me.s / 10), 0), v: 27, len: 4.8 })), all = [me, ...riv]; T.mv = all; T.fill(me.s);
+    const box = (s, d) => T.c.some(t => { if (t.dead) return false; const c = t.eb ? R.eb : cw, a = c.at(t.s), b = cw.at(s), dx = a.x; const p = { x: a.x + a.lx * t.d, z: a.z + a.lz * t.d }, o = cw.at(s), x = p.x - o.x - o.lx * d, z = p.z - o.z - o.lz * d; return Math.abs(x * -o.lz + z * o.lx) < (t.len + 4.8) / 2 && Math.abs(x * o.lx + z * o.lz) < (t.w + 1.9) / 2; });
+    for (let k = 0; k < 3000; k++) { const was = T.c.map(t => t.dead ? -1 : t.s); T.step(.02, me.s, all); for (const m of all) m.s += m.v * .02; T.c.forEach((t, i) => { if (!t.dead && Math.abs(t.s - was[i]) > 60) for (const m of riv) if (!t.eb && Math.abs(t.s - m.s) < (t.len + 4.8) / 2 + 2) spawnIn++; }); }
+    // drop the car back next to a vehicle on purpose: the worst moment to press R
+    for (let k = 0; k < 12; k++) { const live = T.c.filter(t => !t.dead && !t.eb && Math.abs(t.s - me.s) < 1500); if (!live.length) continue; const t = live[k % live.length], at = t.s + (Math.random() - .5) * 20; const o = NONE ? { s: at, d: laneOff(cw, Math.floor(at / 10), 0) } : clearSpot(R, T, riv, at, 0, 0); n++; if (!o) { none++; continue; } moved.push(Math.abs(o.s - at)); if (box(o.s, o.d) || riv.some(m => Math.abs(m.s - o.s) < 4.8 && Math.abs(m.d - o.d) < 1.9)) inside++;
+      // then sit there for eight seconds: does anyone run into the back of it?
+      const keep = T.c.map(t => ({ ...t })), sit = { s: o.s, d: o.d, v: 0, len: 4.8 }; let hit = 0; const near = [...T.c].filter(t => !t.dead).map(t => `${t.type} ${t.eb ? 'E' : 'W'} ds ${(t.s - o.s).toFixed(0)} d ${t.d.toFixed(1)}/${o.d.toFixed(1)} v ${t.v.toFixed(0)} k ${t.k}${t.b ? ' loose' : ''}`); for (let j = 0; j < 400 && !hit; j++) { T.step(.02, o.s, [sit]); if (box(sit.s, sit.d)) hit = 1; } struck += hit; if (hit && process.env.V) { const h = T.c.findIndex(t => !t.dead && Math.abs(t.s - o.s) < 16 && !t.eb); console.log(o.s.toFixed(0), cw.lanes[Math.floor(o.s / 10)], h >= 0 ? near[T.c.filter((t, i) => i < h && !keep[i].dead).length] : 'oncoming'); } T.c = keep; T.mv = all; }
+  }
+  moved.sort((a, b) => a - b); const ok = !inside && struck <= n * .005 && !spawnIn; bad += !ok; console.log(`${ok ? 'ok  ' : 'FAIL'} ${f}: ${n} resets beside traffic: ${inside} inside another vehicle, ${struck} run into within 8 s, ${none} with no gap (blockers cleared), moved ${moved[moved.length >> 1]?.toFixed(0)} m typical, ${moved.at(-1)?.toFixed(0)} m most; ${spawnIn} vehicles appearing on a rival`);
+}
+process.exit(bad ? 1 : 0);

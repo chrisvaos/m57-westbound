@@ -1,0 +1,55 @@
+# M57 Westbound
+
+A browser driving simulator about one engine: BMW's M57 straight-six diesel. Ten cars that came with it, real tunes and parts, and real roads.
+
+**Play it: https://chrisvaos.github.io/m57-westbound/**
+
+![An X5 35d on Independence Pass](preview.jpg)
+
+## What is in it
+
+- **I-70 westbound** from Golden, Colorado to Green River, Utah, in sections, on surveyed alignment and elevation.
+- **Bonus roads:** McClure Pass, Pikes Peak, Independence Pass, Loveland Pass, Berthoud Pass, and Kebler Pass as a dirt rally course.
+- **Four tyre models** you can switch between: Pacejka Magic Formula, brush, TMeasy and LuGre.
+- **An engine model** that computes torque from trapped air, fuel and friction, so altitude, turbo lag, smoke limits and heat all show up while you drive.
+- **Tunes and parts** set to the figures their makers publish, with a link to each source in the garage.
+- Free drive, commuter, quick and flat-out races, traffic, keyboard, gamepad or wheel.
+
+## Run it yourself
+
+It is plain JavaScript modules with no build step. Serve the folder and open it:
+
+```
+python3 -m http.server 8000
+```
+
+Checks run with Node, for example `node test/validate.mjs` (acceleration, grip and braking against road tests) or `node test/route.mjs`.
+
+## What is measured and what is estimated
+
+The in-game **Sources** tab lists where the numbers come from and which ones are estimates. Many warning signs, some weights and centre-of-gravity heights, and some tune figures are estimates and are labelled that way.
+
+## Credits
+
+**Roads, buildings, barriers and signs:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL](https://opendatacommons.org/licenses/odbl/). The road files in `data/` are derived from OpenStreetMap and are available under the same licence.
+
+**Terrain:** USGS 3DEP and other sources through [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). **Imagery:** USGS. **Land cover:** [NLCD 2021](https://www.mrlc.gov/).
+
+**3D rendering:** [three.js](https://threejs.org/), MIT.
+
+**Car models**, all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cleaned up, reshaped, rescaled and repainted for this game:
+
+| Model | Author |
+|---|---|
+| BMW 320i E90 Low Polly | rifdanzz |
+| 4Runner from Photogrammetry | bobxor |
+| Toyota Pickup truck | alban |
+| [2014 Subaru Outback](https://sketchfab.com/3d-models/5997e878518a41a785d0ad461c0e6b81), [Legacy Outback](https://sketchfab.com/3d-models/37eddc596fa14edd8569962468f21dac), [2000 Forester](https://sketchfab.com/3d-models/23b1cd2b29634cc1b6694a18e18b7c78), [Highlander](https://sketchfab.com/3d-models/746d55cffe2b49d0b130700d6878db91) | Spiicy (spiiiiicy) |
+| [2004 4Runner](https://sketchfab.com/3d-models/5db24ffa1a8a4107bc47c54e8ca28182), [2009 Camry](https://sketchfab.com/3d-models/41d65f0211964891bdaff90103dd5ae5), [2005 Explorer](https://sketchfab.com/3d-models/0c8110129d1a4e049ec6d18a814f26ed) | Giz (Gizmitt) |
+| [2024 Forester](https://sketchfab.com/3d-models/06b5afc7402e40b2b32203d053c32cb3) | agent (agentmooshroom5) |
+
+The original model files are not in this repository. The other bodies were made for this game.
+
+## Not affiliated
+
+BMW is a trademark of BMW AG. BMW, the other car makers, and the tuners named in the garage have no part in this project and do not endorse it. Tune figures are advertised numbers, not independent tests. Emissions deletes are modelled for closed-course use only and are illegal on public roads.
