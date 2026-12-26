@@ -1,0 +1,14 @@
+// Play counts: nothing leaves unless it should, the clock is right, and no room code or name goes along.
+let bad = 0; const ok = (c, t) => { console.log(c ? 'ok  ' : 'BAD ', t); if (!c) bad++; };
+const added = [], got = []; globalThis.document = { createElement: () => ({ dataset: {} }), head: { append: s => added.push(s) } }; globalThis.window = { umami: { track: (n, d) => { got.push([n, d]); return Promise.resolve(); } } };
+const { SITE, stats } = await import('../src/stats.js'), real = SITE.id, nav = {}, D = { road: 'I-70 West', car: 'E90', mode: 'race' }, mk = (o = {}) => { added.length = got.length = 0; return stats({ off: () => false, hostname: SITE.host, nav, ...o }); }, drive = (s, T, dt = 1 / 60) => { for (let t = 0; t < T; t += dt) s.tick(dt); };
+ok(real === '' || /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(real), real ? 'website ID has the right form' : 'no website ID yet, so the feature is dormant');
+SITE.id = ''; { const s = mk(); s.load(); s.start(D); drive(s, 300, .05); s.leave(); ok(!s.here() && !added.length && !got.length, 'without an ID nothing is loaded or sent'); }
+SITE.id = '00000000-0000-0000-0000-000000000000';
+for (const [t, o] of [['on this computer', { hostname: 'localhost' }], ['inside the artifact', { hostname: 'claude.ai' }], ['with Do Not Track on', { nav: { doNotTrack: '1' } }], ['with Global Privacy Control on', { nav: { globalPrivacyControl: true } }], ['when switched off', { off: () => true }]]) { const s = mk(o); s.load(); s.start(D); drive(s, 300, .05); s.leave(); ok(!added.length && !got.length, 'nothing loaded or sent ' + t); }
+{ const s = mk(); s.load(); s.load(); s.start(D); ok(added.length === 1 && !got.length, 'tracker asked for once; events wait for it'); added[0].onload(); ok(got.length === 1 && got[0][0] === 'drive', 'waiting events go out when it arrives'); const d = added[0].dataset; ok(d.excludeHash === 'true' && d.excludeSearch === 'true' && d.domains === SITE.host && d.websiteId === SITE.id, 'room links are stripped from addresses');
+  drive(s, 600); s.leave(); const b = got.filter(e => e[0] === 'driving'); ok(b[0][1].minutes === .5 && b.length >= 5 && b.length <= 7 && b.at(-1)[1].minutes === 10, `ten minutes of driving: signals at ${b.map(e => e[1].minutes).join(', ')} min`); s.leave(); s.leave(); ok(got.filter(e => e[0] === 'driving').length === b.length, 'hiding the page twice adds nothing'); }
+{ let off = false; const s = mk({ off: () => off }); s.load(); added[0].onload(); s.start(D); off = true; drive(s, 300, .05); s.finish({ place: 1 }); ok(got.length === 1, 'switching off mid-drive stops it at once'); }
+{ const s = mk(); s.load(); s.start(D); added[0].onerror(); drive(s, 300, .05); s.finish({ place: 1 }); ok(true, 'a blocked tracker does no harm'); }
+{ window.umami.track = () => { throw new Error('x'); }; const s = mk(); s.load(); added[0].onload(); s.start(D); ok(true, 'a broken tracker does no harm'); }
+process.exit(bad ? 1 : 0);
