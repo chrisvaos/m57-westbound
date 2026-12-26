@@ -47,6 +47,10 @@ The in-game **Sources** tab lists where the numbers come from and which ones are
 | [2014 Subaru Outback](https://sketchfab.com/3d-models/5997e878518a41a785d0ad461c0e6b81), [Legacy Outback](https://sketchfab.com/3d-models/37eddc596fa14edd8569962468f21dac), [2000 Forester](https://sketchfab.com/3d-models/23b1cd2b29634cc1b6694a18e18b7c78), [Highlander](https://sketchfab.com/3d-models/746d55cffe2b49d0b130700d6878db91) | Spiicy (spiiiiicy) |
 | [2004 4Runner](https://sketchfab.com/3d-models/5db24ffa1a8a4107bc47c54e8ca28182), [2009 Camry](https://sketchfab.com/3d-models/41d65f0211964891bdaff90103dd5ae5), [2005 Explorer](https://sketchfab.com/3d-models/0c8110129d1a4e049ec6d18a814f26ed) | Giz (Gizmitt) |
 | [2024 Forester](https://sketchfab.com/3d-models/06b5afc7402e40b2b32203d053c32cb3) | agent (agentmooshroom5) |
+| [Dodge Aries K](https://sketchfab.com/3d-models/ee0ab8ca2221493b991d0ad3be176524) | costoWRLD |
+| [Mini Cooper S R53](https://sketchfab.com/3d-models/dKJcgDbpBR2zkCa5ZyH2RSpRRuq) | owystyle |
+| [Ford Econoline](https://sketchfab.com/3d-models/e6b8f9da1c984b0592befe8c9011e2d9) | Ilya (delovoy_ilyxa) |
+| [Mitsubishi Galant](https://sketchfab.com/3d-models/eb59fdf7593f42d99c7c96bc85381657) | IQTO |
 
 The original model files are not in this repository. The other bodies were made for this game.
 
