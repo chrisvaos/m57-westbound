@@ -4,7 +4,7 @@ A browser driving simulator about one engine: BMW's M57 straight-six diesel. Ten
 
 **Play it: https://chrisvaos.github.io/m57-westbound/**
 
-![An X5 35d on Independence Pass](preview.jpg)
+![Title screen: a silver E90 at sunset with a black diesel plume](preview.jpg)
 
 ## What is in it
 
