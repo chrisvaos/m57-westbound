@@ -49,9 +49,15 @@ export class Terrain {
     const [i, j] = k.split('_').map(Number), e = { i, j, state: 0, meshes: [], l0: new Map(), H0: {}, k }; this.near.set(k, e); this.busy++;
     try {
       const { d, jpg } = await this.tile('t_' + k), t = await loadTex(jpg); e.H = dq(await unz(d.h, Int16Array)); e.lc = await unz(d.lc, Uint8Array); e.b = d.b; e.mat = groundMaterial(t, 1); e.tex = t;
-      await Promise.all(Object.entries(d.l0).map(async ([q, v]) => { e.H0[q] = dq(await unz(v, Int16Array)); }));
+      await Promise.all(Object.entries(d.l0).map(async ([q, v]) => { e.H0[q] = dq(await unz(v, Int16Array)); })); if (this.cw) await this.tuck(e, i, j);
       const cv = document.createElement('canvas'); cv.width = cv.height = 128; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(t.im, 0, 0, 128, 128); e.px = cx.getImageData(0, 0, 128, 128).data; e.state = 1;
     } catch (err) { console.warn('tile', k, err.message); this.near.delete(k); e.dead = true; } this.busy--;
+  }
+  // Between the legs of a switchback the 16 m ground grid can rise through the graded roadside. Keep it just below the road and its verges.
+  async tuck(e, i, j) {
+    const w = this.cw, o = {}; w.closest(w.X[0], w.Z[0]); for (const q in e.H0) { const x0 = i * T1 + +q[0] * T0, z0 = -(j * T1 + +q[1] * T0), H = e.H0[q]; let any = false; for (let a = floor(x0 / 64) - 1; a <= floor((x0 + T0) / 64) + 1 && !any; a++) for (let b = floor((z0 - T0) / 64) - 1; b <= floor(z0 / 64) + 1; b++) if (w.cellMap.has(a * 65536 + b)) { any = true; break; } if (!any) continue;
+      for (let v = 0; v < 65; v++) for (let u = 0; u < 65; u++) { const x = x0 + u * T0 / 64, z = z0 - v * T0 / 64, k = w.closest(x, z); if (k < 0 || w.fl[k] & 3) continue; w.locate(x, z, k, o); const m = o.i, s = o.d > 0 ? 1 : -1, E = s > 0 ? w.L[m] : w.R[m], c = abs(o.d) - E, W = s > 0 ? w.WL[m] : w.WR[m]; if ((W > 47 && c > W - 2) || c > W + 3 || (s > 0 && w.join[m])) continue; const y0 = w.height(m, o.f) - w.e[m] * s * min(abs(o.d), E), g = k => k <= 0 ? y0 - w.e[m] * s * k : w.verge(m, o.f, s, min(k, W), y0).h, y = min(g(c - 12), g(c - 6), g(c), g(c + 6), g(c + 12)) - (c < 14 ? 1.4 : .6), n = v * 65 + u; if (H[n] > y) H[n] = y; }
+      await new Promise(r => setTimeout(r, 0)); }
   }
   dispose() { this.root.removeFromParent(); this.root.traverse(m => m.geometry?.dispose()); for (const e of this.near.values()) { e.tex?.dispose(); e.tex?.im?.close?.(); e.mat?.dispose(); } for (const p of this.tex.values()) p.then(m => { m.map?.dispose(); m.map?.im?.close?.(); m.dispose(); }); this.near.clear(); this.far.clear(); this.tex.clear(); this.l2 = null; this.packs = null; }
   height(x, z) { // best available ground height

@@ -27,7 +27,7 @@ export class Carriageway {
     for (let i = 0; i < n; i++) { const a = max(0, i - 1), b = min(n - 1, i + 1); H[i] = Math.atan2(this.X[b] - this.X[a], -(this.Z[b] - this.Z[a])); G[i] = (this.Y[b] - this.Y[a]) / ((b - a) * s); }
     for (let i = 1; i < n; i++) { while (H[i] - H[i - 1] > Math.PI) H[i] -= 2 * Math.PI; while (H[i] - H[i - 1] < -Math.PI) H[i] += 2 * Math.PI; }
     for (let i = 0; i < n; i++) { const a = max(0, i - 1), b = min(n - 1, i + 1); K[i] = -(H[b] - H[a]) / ((b - a) * s); }
-    this.WR = new Float32Array(n).fill(48); if (this.two && this.FR) this.hairpins();
+    this.WR = new Float32Array(n).fill(48); if (this.two && this.FR) { this.hairpins(); this.legs(); }
     if (!this.two) this.markings(); // two-lane highways ship with their painted edges already worked out
     // roadside protection, derived from the real terrain beside the road. Lateral offset from pavement edge, or 99 = none. type 1 rail, 2 concrete, 3 tunnel wall, 4 cable
     const br = this.bR = new Float32Array(n).fill(99), bl = this.bL = new Float32Array(n).fill(99), tr = this.tR = new Uint8Array(n), tl = this.tL = new Uint8Array(n);
@@ -74,7 +74,7 @@ export class Carriageway {
     o.i = i; o.f = u; o.s = (i + u) * st; o.d = (x - X[i] - lx * u - lz * il * sag) * tz - (z - Z[i] - lz * u + lx * il * sag) * tx; o.tx = tx; o.tz = tz; return o;
   }
   // Cutting across the inside of a switchback: once another leg of the road is clearly nearer, follow that one.
-  leg(x, z, i, c) { const j = this.closest(x, z); if (j < 0 || abs(j - i) < 5 || hypot(this.X[j] - x, this.Z[j] - z) > .6 * hypot(this.X[i] - x, this.Z[i] - z)) return false; c.i = min(j, this.n - 2); return true; }
+  leg(x, z, i, c) { const j = this.closest(x, z); if (j < 0 || abs(j - i) < 5 || hypot(this.X[j] - x, this.Z[j] - z) > ((c.d > 0 ? this.cl : this.cr)?.[i] ? 1 : .6) * hypot(this.X[i] - x, this.Z[i] - z)) return false; c.i = min(j, this.n - 2); return true; }
   // Index of the closest point on any leg of the road, or -1 when none is within about 128 m. locate() only walks downhill from
   // its hint, so on switchbacks it can settle on the wrong leg; start it from here whenever the hint isn't already close by.
   closest(x, z) {
@@ -93,6 +93,18 @@ export class Carriageway {
       for (let m = i; m <= b; m++) { if (sg > 0 && this.join[m]) continue; const k = max(km(m) * sg, 1e-3), W = clamp(.8 / k - E(m), 1.5, WW[m]), u = ss(1 / 58, 1 / 42, k), h = FR.map(q => { const o = old(m, q * W); return o + (hc - o) * u * ss(.2, .85, q); }); for (let j = 0; j < 5; j++) S[m * 5 + j] = h[j]; WW[m] = W; }
       i = b; }
   }
+  // Where a mountain road doubles back, the roadside strips of two legs would lie on top of each other and one could cover the other's pavement.
+  // End each strip on the line where it meets the other leg's, and give both the same height there.
+  legs() {
+    const { n, FR, X, Z } = this, cl = this.cl = new Uint8Array(n), cr = this.cr = new Uint8Array(n), WL0 = this.WL.slice(), WR0 = this.WR.slice(), SL0 = this.SL.slice(), SR0 = this.SR.slice(), o = {};
+    const old = (m, sg, x) => { const S = sg > 0 ? SL0 : SR0, W = sg > 0 ? WL0[m] : WR0[m], t = x / W, q = m * 5; let k = 0; while (k < 4 && t > FR[k]) k++; const y0 = this.Y[m] - this.e[m] * sg * (sg > 0 ? this.L[m] : this.R[m]), t0 = k ? FR[k - 1] : 0, a = k ? S[q + k - 1] : y0; return t > 1 ? S[q + 4] : a + (S[q + k] - a) * (t - t0) / (FR[k] - t0); };
+    this.closest(X[0], Z[0]); const C = 64, cells = this.cellMap, far = i => { const a = Math.floor(X[i] / C), b = Math.floor(Z[i] / C); for (let p = -2; p <= 2; p++) for (let q = -2; q <= 2; q++) for (const j of cells.get((a + p) * 65536 + b + q) || []) if (abs(j - i) > 3 && hypot(X[j] - X[i], Z[j] - Z[i]) < min(125, abs(j - i) * this.step * .8)) return true; return false; };
+    for (let i = 0; i < n; i++) { if (!far(i)) continue; const hx = -Math.cos(this.H[i]), hz = -Math.sin(this.H[i]);
+      for (const sg of [1, -1]) { if (sg > 0 && this.join[i]) continue; const W0 = sg > 0 ? WL0[i] : WR0[i], E = sg > 0 ? this.L[i] : this.R[i]; let W = 0, hB = 0;
+        for (let x = .5; x <= W0; x += .5) { const px = X[i] + hx * sg * (E + x), pz = Z[i] + hz * sg * (E + x), j = this.closest(px, pz); if (j < 0 || abs(j - i) < 4) continue; this.locate(px, pz, j, o); if (abs(o.i - i) < 3) continue;
+          const sb = o.d > 0 ? 1 : -1, m = o.f < .5 ? o.i : o.i + 1, xb = abs(o.d) - (sb > 0 ? this.L[m] : this.R[m]); if (xb < x && xb <= (sb > 0 ? WL0[m] : WR0[m])) { W = x; hB = old(m, sb, max(0, xb)); break; } }
+        if (!W) continue; const S = sg > 0 ? this.SL : this.SR, hc = (old(i, sg, W) + hB) / 2; W = max(W, .6); for (let k = 0; k < 5; k++) { const h = old(i, sg, FR[k] * W), u = clamp((FR[k] - .15) / .85, 0, 1); S[i * 5 + k] = h + (hc - old(i, sg, W)) * u; } (sg > 0 ? this.WL : this.WR)[i] = W; (sg > 0 ? cl : cr)[i] = 1; } }
+  }
   verge(i, f, side, x, y0) {
     const o = this.vq ||= {}, W = o.W = side > 0 ? this.WL[i] + (this.WL[i + 1] - this.WL[i]) * f : this.WR[i] + (this.WR[i + 1] - this.WR[i]) * f, S = side > 0 ? this.SL : this.SR, FR = this.FR, q = i * 5, t = x / W; let k = 0; while (k < 4 && t > FR[k]) k++;
     const v = j => j < 0 ? y0 : S[q + j] + (S[q + 5 + j] - S[q + j]) * f, t0 = k ? FR[k - 1] : 0, a = v(k - 1), b = v(k); o.in = t <= 1; o.m = o.in ? clamp((b - a) / ((FR[k] - t0) * W), -2.5, 2.5) : 0; o.h = o.in ? a + (b - a) * (t - t0) / (FR[k] - t0) : b;
@@ -108,7 +120,7 @@ export class Carriageway {
     } else { // roadside cross-section
       const side = d > 0 ? 1 : -1, E = side > 0 ? L : R, x = abs(d) - E, q = this.verge(i, f, side, x, y - e * side * E); h = q.h; m = q.m * side;
       if (q.in) { const gr = clamp((8 - x) / 3, 0, 1); kind = 1; rough = 0.016; roll = .05 + .02 * gr; soft = .13 + .16 * gr; dig = DIG[0]; mu = .56 - .06 * gr; } // loose gravel along the pavement, firmer ground past it. A UK review of errant vehicles puts unbraked slowing at about 0.1 g on good ground and up to 0.5 g on loose gravel
-      else if (this.two && (c.look = (c.look | 0) + 1) % 8 === 1 && this.leg(px, z, i, c)) return this.surface(px, z, c);
+      else if (this.two && ((c.look = (c.look | 0) + 1) % 8 === 1 || (side > 0 ? this.cl : this.cr)?.[i]) && this.leg(px, z, i, c)) return this.surface(px, z, c);
       else { const on = side > 0 && this.join[i] && x < q.W + 18; if (on) m = 0; kind = on ? 0 : 1; mu = on ? 1 : .55; rough = on ? 0.0012 : 0.02; roll = on ? 0 : .06; soft = on ? 0 : .15; dig = on ? 0 : DIG[1]; }
     }
     // normal from longitudinal grade g (along travel) and lateral slope m (per metre to the left)
