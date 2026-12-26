@@ -18,7 +18,8 @@ export function run({ car = 'e90us', b = { diff: 'lsd' }, wet = 0, entry = 'powe
   return { best: +best.toFixed(1), out, pk: Math.round(pk) };
 }
 const model = process.argv[2] || 'mf'; let bad = 0; const ok = (c, m) => { console.log(c ? 'ok  ' : 'BAD ', m); if (!c) bad++; };
-const DRV = [{ tgt: 20.2, lead: .37, ff: .22, kp: 40.5, tb: .8, kt: .03 }, { tgt: 31.9, lead: .36, ff: .59, kp: 43.5, tb: .87, kt: .02 }, { tgt: 28.3, lead: .23, ff: .55, kp: 38.6, tb: .52, kt: .03 }];
+// ff is the opposite lock each driver holds as a habit: half what it was, now that the wheel finds part of it by itself
+const DRV = [{ tgt: 20.2, lead: .37, ff: .11, kp: 40.5, tb: .8, kt: .03 }, { tgt: 31.9, lead: .36, ff: .3, kp: 43.5, tb: .87, kt: .02 }, { tgt: 28.3, lead: .23, ff: .28, kp: 38.6, tb: .52, kt: .03 }];
 // one run is too sensitive to judge by, so each driver goes 16 times with small random changes. The old straight-ahead steering limit held none of these in three of the four models.
 let sd = 991; const R = (a, b) => (sd = (sd * 16807) % 2147483647, a + (b - a) * sd / 2147483647);
 { const o = []; for (const d of DRV) for (let k = 0; k < 16; k++) o.push(run({ ...Object.fromEntries(Object.entries(d).map(([n, x]) => [n, x * R(.9, 1.1)])), model, pad: 1, entry: 'lift', mph: 38 * R(.96, 1.04), T: 10 }));

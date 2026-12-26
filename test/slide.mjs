@@ -1,0 +1,15 @@
+// Handbrake turns and held slides the way people really drive them: keys only, human reactions, the game's own steering and handbrake. node test/slide.mjs [cars] [tyre models]
+import { resolve, defaultBuild, carBy } from '../src/data/cars.js'; import { Vehicle, flatRoad } from '../src/physics/vehicle.js'; import * as S from '../src/physics/steer.js';
+const { abs, max, atan2, PI, hypot } = Math, D = PI / 180, OLD = !!process.env.OLD, hand = OLD || !S.handStep ? (c, on) => on : S.handStep, foot = OLD || !S.footEase ? () => 1 : S.footEase, IDS = (process.argv[2] || 'e90us,e92,e46,e60,e70').split(','), M = (process.argv[3] || 'lugre').split(',');
+let sd = 77; const R = (a, b) => (sd = (sd * 16807) % 2147483647, a + (b - a) * sd / 2147483647);
+// tug: turn in, pull the handbrake for `pull` s, then let everything go (what does the car do by itself?). hold: turn in, a short pull, then power on and catch it with taps of opposite lock.
+export function go({ car, model, dsc, mph, pull, hold, react = .2, b = {} }) { const v = new Vehicle(resolve(carBy(car), { ...defaultBuild(), ...b }), flatRoad(), { model, T0: 24, aids: { abs: true, dsc, auto: true } }); v.select('S'); v.place(0, 0, 0, 0, mph * .44704); for (const w of v.W) w.st.Ts = w.st.Tc = 45;
+  let st = 0, h = 0, pk = 0, held = 0, yaw = 0, out = 'straight', key = 0, th = .3, rr = 0; const H = [], n = Math.round(react * 100);
+  for (let k = 0; k < 900; k++) { const t = k / 100, U = hypot(v.vf, v.vr), a = U > 2 ? atan2(-v.vr, v.vf) / D : 0; H.push(a); if (U > 4) { pk = max(pk, abs(a)); rr = max(rr, abs(v.w[1]) / D); } if (abs(a) > 100) { out = 'spin'; break; } if (U < 2 && t > 2) { out = 'stopped'; break; }
+    const on = t > .6 && t < .6 + pull ? 1 : 0; if (t < .6 + pull) { key = t > .3 ? 1 : 0; th = 0; } else if (!hold) { key = 0; th = 0; } else if (k % 6 === 0) { const A = H[max(0, k - n)], p = A + (A - H[max(0, k - n - 10)]) / .1 * .25; key = p > 26 ? -1 : p < 12 ? 1 : 0; th = p > 38 ? 0 : 1; }
+    h = hand(h, on, v, .01); st = S.steerStep(st, key, S.steerRange(v, 0, false), v, false, .01); for (let j = 0; j < 10; j++) v.step({ throttle: th * foot(v), brake: 0, steer: st, hand: h }); if (abs(a) > 8 && abs(a) < 55 && U > 4) held += .01; }
+  return { pk, held, out, rr }; }
+const med = a => a.sort((x, y) => x - y)[a.length >> 1]; let bad = 0;
+for (const model of M) for (const car of IDS) for (const dsc of ['on', 'off']) { const a = [], b = []; for (let k = 0; k < 12; k++) { const mph = R(34, 56); a.push(go({ car, model, dsc, mph, pull: R(.4, .8) })); b.push(go({ car, model, dsc, mph, pull: R(.3, .6), hold: 1, react: R(.17, .28), b: { diff: 'lsd' } })); }
+  const sp = x => x.filter(o => o.out === 'spin').length; if (sp(a) > 1) bad++; console.log(`${sp(a) > 1 ? 'BAD ' : 'ok  '} ${model.padEnd(6)} ${car.padEnd(6)} DSC ${dsc.padEnd(3)} | handbrake turn then hands off: angle ${med(a.map(o => o.pk)).toFixed(0)}\u00b0, turn rate ${med(a.map(o => o.rr)).toFixed(0)}\u00b0/s, spun ${sp(a)}/12 | held with keys: ${med(b.map(o => o.held)).toFixed(1)} s sliding, angle ${med(b.map(o => o.pk)).toFixed(0)}\u00b0, spun ${sp(b)}/12`); }
+process.exit(bad ? 1 : 0);
