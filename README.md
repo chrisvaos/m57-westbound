@@ -57,3 +57,7 @@ The original model files are not in this repository. The other bodies were made 
 ## Not affiliated
 
 BMW is a trademark of BMW AG. BMW, the other car makers, and the tuners named in the garage have no part in this project and do not endorse it. Tune figures are advertised numbers, not independent tests. Emissions deletes are modelled for closed-course use only and are illegal on public roads.
+
+## Driving with friends
+
+The Friends tab opens a room for up to eight drivers and gives you a link to share. Browsers connect to each other directly through [PeerJS](https://peerjs.com/) 1.5.5 (MIT licence), so people in a room could see each other's IP address. Nothing is contacted until someone opens or joins a room.
