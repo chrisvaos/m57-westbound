@@ -29,7 +29,7 @@ export function blockers(route, traffic, cars, s, d, v = 0) {
 // The nearest clear place to put a car back: any lane right here, then a little further back, then a little further on. On two-way roads it leaves tight bends until last, because long trailers sweep across them. Null if the road is solid.
 export function clearSpot(route, traffic, cars, s, v = 0, lo = 0, hi = 1e9) {
   const cw = route.wb, top = min(hi, cw.n * 10 - 60); s = clamp(s, lo, top);
-  for (const bend of cw.two ? [1 / 45, 9] : [9]) for (const step of [0, -12, -24, -36, -50, -65, -80, -100, -125, -150, -180, -215, -250, 15, 30, 50, 75, 100, 130, 165, 200, 250]) { const q = s + step; if (q < lo || q > top) continue; const i = floor(q / 10), n = cw.lanes[i]; if (max(abs(cw.K[max(0, i - 1)]), abs(cw.K[i]), abs(cw.K[i + 1])) > bend) continue; for (let k = 0; k < n; k++) { const d = laneOff(cw, i, k); if (!blockers(route, traffic, cars, q, d, v).length) return { s: q, d }; } }
+  for (const bend of cw.two ? [1 / 90, 1 / 45, 9] : [9]) for (const step of [0, -12, -24, -36, -50, -65, -80, -100, -125, -150, -180, -215, -250, 15, 30, 50, 75, 100, 130, 165, 200, 250]) { const q = s + step; if (q < lo || q > top) continue; const i = floor(q / 10), n = cw.lanes[i]; if (max(abs(cw.K[max(0, i - 1)]), abs(cw.K[i]), abs(cw.K[i + 1])) > bend) continue; for (let k = 0; k < n; k++) { const d = laneOff(cw, i, k); if (!blockers(route, traffic, cars, q, d, v).length) return { s: q, d }; } }
   return null;
 }
 export class Traffic {
