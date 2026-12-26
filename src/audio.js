@@ -1,5 +1,5 @@
 // Synthesised sound, no samples. The engine and turbos come from dsp/m57.js, running on the audio thread; wind, tyres, gearbox and tunnel are layered here.
-import { M57 } from './dsp/m57.js';
+import { M57 } from './dsp/m57.js'; import { gong } from './dsp/gong.js';
 const { PI, sin, exp, random, floor, min, max, abs, pow } = Math, clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 export class Sound {
   constructor() { this.vol = .7; }
@@ -15,6 +15,7 @@ export class Sound {
   setVol(v) { this.vol = v; if (this.out) this.out.gain.value = v; }
   quiet() { if (!this.ok) return; const t = this.ctx.currentTime; this.eng({ on: 0 }); for (const n of [this.wind.g, this.road.g, this.sq.g, this.sq2.g, this.rum.g, this.grv.g, this.gg, this.rain.g]) n.gain.setTargetAtTime(0, t, .08); }
   thump(p) { if (!this.ok) return; const C = this.ctx, s = C.createBufferSource(), b = C.createBiquadFilter(), g = C.createGain(), t = C.currentTime; s.buffer = this.nb; b.type = 'lowpass'; b.frequency.value = 300 + p * 1500; g.gain.setValueAtTime(min(1, .3 + p), t); g.gain.exponentialRampToValueAtTime(.001, t + .35); s.connect(b); b.connect(g); g.connect(this.bus); s.start(t, random() * 2, .4); }
+  chime(plain) { if (!this.out) return; if (plain) return this.beep(1000, .35); const C = this.ctx, s = C.createBufferSource(), g = C.createGain(); if (!this.gb) { const a = gong(C.sampleRate); this.gb = C.createBuffer(1, a.length, C.sampleRate); this.gb.copyToChannel(a, 0); } s.buffer = this.gb; g.gain.value = .34; s.connect(g); g.connect(this.out); s.start(); } // straight to the output, so a loud engine cannot squash it; other makes just beep
   beep(f, d = .15) { if (!this.out) return; const C = this.ctx, o = C.createOscillator(), g = C.createGain(), t = C.currentTime; o.frequency.value = f; g.gain.setValueAtTime(.16, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g); g.connect(this.out); o.start(t); o.stop(t + d); }
   update(c, inside, tunnel, wet) { if (!this.ok || !isFinite(c.vf + c.rpm + (c.Te || 0) + c.eng.PR + (c.eng.turboSpeed || 0))) return; const t = this.ctx.currentTime, set = (p, v, k = .04) => p.setTargetAtTime(v, t, k), v = abs(c.vf), E = c.eng, b = c.s.build;
     const ld = clamp((c.Te || 0) / (c.s.E.gas ? c.s.E.cal.T : 580), 0, 1.25); this.eng({ on: 1, rpm: max(250, c.rpm), load: min(1, ld), fuel: E.mf > 0 ? clamp(E.mf / 4.5e-4, .05, 1.2) : 0, pr: E.PR, mdot: E.mdot, ts: clamp(E.turboSpeed || 0, 0, 1.15), cold: clamp((352 - E.Toil) / 45, 0, 1), exh: b.exhaust === 'pipe' ? .8 : 0, big: { stock: 1, hybrid: 1.25 }[b.turbo] ?? 1.6, two: c.s.E.turbo.K2 ? 1 : 0, gas: c.s.E.gas?.cyl || 0, sc: c.s.E.gas?.sc ? 1 : 0, inside: inside ? 1 : 0, pedal: c.pedal });
