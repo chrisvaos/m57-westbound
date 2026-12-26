@@ -38,7 +38,7 @@ function gridGeo(H, cell, uv, skirt, omit) { // H 65x65 row = north index; verte
 }
 export class Terrain {
   constructor(scene, base) { this.scene = scene; this.base = base; this.root = new THREE.Group(); scene.add(this.root); this.near = new Map(); this.far = new Map(); this.tex = new Map(); this.busy = 0; this.org = { x: 0, z: 0 }; this.quality = 1; }
-  async init() { this.F = await (await fetch(this.base + 'far.json')).json(); this.zb = this.F.zb ?? 1000; this.nearSet = new Set(this.F.near); this.L1 = new Map(); }
+  async init(far) { this.F = await far; this.zb = this.F.zb ?? 1000; this.nearSet = new Set(this.F.near); this.L1 = new Map(); }
   // Tiles ship in packs of five, in route order; the last dozen packs stay in memory.
   async tile(name) { const n = this.F.packs[name]; if (n === undefined) throw new Error('no tile ' + name); this.packs ||= new Map(); let p = this.packs.get(n); if (p) this.packs.delete(n); else { p = fetch(`${this.base}p${n}.json`).then(r => { if (!r.ok) throw new Error('pack ' + n + ' ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(n)); } this.packs.set(n, p); if (this.packs.size > 12) this.packs.delete(this.packs.keys().next().value); return (await p)[name]; }
   setOrigin(x, z) { this.org.x = x; this.org.z = z; U.org.value.set(x, 0, z); this.root.children.forEach(m => this.pos(m)); }

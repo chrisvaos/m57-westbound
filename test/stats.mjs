@@ -11,4 +11,6 @@ for (const [t, o] of [['on this computer', { hostname: 'localhost' }], ['inside 
 { let off = false; const s = mk({ off: () => off }); s.load(); added[0].onload(); s.start(D); off = true; drive(s, 300, .05); s.finish({ place: 1 }); ok(got.length === 1, 'switching off mid-drive stops it at once'); }
 { const s = mk(); s.load(); s.start(D); added[0].onerror(); drive(s, 300, .05); s.finish({ place: 1 }); ok(true, 'a blocked tracker does no harm'); }
 { window.umami.track = () => { throw new Error('x'); }; const s = mk(); s.load(); added[0].onload(); s.start(D); ok(true, 'a broken tracker does no harm'); }
+{ window.umami.track = (n, d) => { got.push([n, d]); return Promise.resolve(); }; const s = mk(); s.load(); s.ready(9.4); s.ready(20); added[0].onload(); s.tap(); s.waited(3.6); s.start(D); s.tap(); s.start(D); ok(got.map(e => e[0]).join() === 'menu,tap,drive,tap,drive' && got[0][1].seconds === 9 && got[2][1].wait === 4 && got[4][1].wait === 0, 'menu once with its loading time, every tap on Start, and how long each drive was waited for'); }
+{ const s = mk({ off: () => true }); s.load(); s.ready(9); s.tap(); ok(!got.length, 'none of that when switched off'); }
 process.exit(bad ? 1 : 0);
