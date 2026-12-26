@@ -53,3 +53,5 @@ canvas.dyno{width:100%;height:210px;display:block;background:var(--k);border-rad
 #h-sel{position:absolute;display:none;pointer-events:auto;left:50%;top:62px;transform:translateX(-50%);gap:4px}#h-sel button{background:#111c;border:1.5px solid #fff;border-radius:8px;min-width:44px;height:44px;font-weight:700;color:#fff}.touch #h-sel{display:flex}
 
 .give .btn{text-decoration:none;text-align:center}.coin{margin-top:10px;border-top:1px solid #ffffff33;padding-top:8px}.coin summary{cursor:pointer;font-weight:600;padding:6px 0}.coin div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.coin code{flex:1 1 200px;overflow-wrap:anywhere;font-size:14px;user-select:all}.coin .btn{font-size:15px;padding:6px 12px}
+
+.others{display:grid;gap:8px;margin-top:10px}.others .btn{display:grid;gap:2px;text-align:left;font-size:15px;line-height:1.35;padding:10px 12px}.others .btn span{font-weight:400;font-size:13px;opacity:.85}
