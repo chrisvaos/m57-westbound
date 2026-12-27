@@ -1,6 +1,6 @@
 // Streams the baked USGS terrain: 16 m grid beside the road, 64 m mid field, 512 m vistas, all draped with aerial imagery.
 import * as THREE from 'three';
-import { unz } from '../world/road.js';
+import { unz, un } from '../world/road.js';
 const T1 = 4096, T0 = 1024, T2 = 32768, { floor, max, min, hypot, abs } = Math;
 export const U = { beam: { value: new THREE.Vector4(0, 0, 0, 0) }, bdir: { value: new THREE.Vector2(0, -1) }, snow: { value: 0 }, wet: { value: 0 }, time: { value: 0 }, box: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, boxB: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, org: { value: new THREE.Vector3() }, night: { value: 0 }, tone: { value: 0 }, eu: { value: 0 } };
 const dq = (a, zb = 1000) => { const q = new Float32Array(4225); const c = new Int32Array(4225); for (let r = 0; r < 65; r++) { let v = 0; for (let k = 0; k < 65; k++) { const i = r * 65 + k; if (k === 0) v = (r ? c[(r - 1) * 65] : 0) + a[i]; else v += a[i]; c[i] = v; q[i] = v / 10 + zb; } } return q; };
@@ -38,7 +38,9 @@ function gridGeo(H, cell, uv, skirt, omit) { // H 65x65 row = north index; verte
 }
 export class Terrain {
   constructor(scene, base) { this.scene = scene; this.base = base; this.root = new THREE.Group(); scene.add(this.root); this.near = new Map(); this.far = new Map(); this.tex = new Map(); this.busy = 0; this.org = { x: 0, z: 0 }; this.quality = 1; }
-  async init(far) { this.F = await far; this.zb = this.F.zb ?? 1000; this.nearSet = new Set(this.F.near); this.L1 = new Map(); }
+  async init(far) { this.F = await far; this.zb = this.F.zb ?? 1000; this.nearSet = new Set(this.F.near); this.l1 = new Set(this.F.l1); this.hills = new Map(); }
+  // The 64 m hills come by 32 km square, as you get near them.
+  async hill(k, i, j) { const n = `l${i}_${j}`; let p = this.hills.get(n); if (!p) { p = fetch(`${this.base}${n}.json`).then(r => { if (!r.ok) throw new Error(n + ' ' + r.status); return r.json(); }); p.catch(() => this.hills.delete(n)); this.hills.set(n, p); } return un((await p)[k], Int16Array); }
   // Tiles ship in packs of five, in route order; the last dozen packs stay in memory.
   async tile(name) { const n = this.F.packs[name]; if (n === undefined) throw new Error('no tile ' + name); this.packs ||= new Map(); let p = this.packs.get(n); if (p) this.packs.delete(n); else { p = fetch(`${this.base}p${n}.json`).then(r => { if (!r.ok) throw new Error('pack ' + n + ' ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(n)); } this.packs.set(n, p); if (this.packs.size > 12) this.packs.delete(this.packs.keys().next().value); return (await p)[name]; }
   setOrigin(x, z) { this.org.x = x; this.org.z = z; U.org.value.set(x, 0, z); this.root.children.forEach(m => this.pos(m)); }
@@ -59,7 +61,7 @@ export class Terrain {
       for (let v = 0; v < 65; v++) for (let u = 0; u < 65; u++) { const x = x0 + u * T0 / 64, z = z0 - v * T0 / 64, k = w.closest(x, z); if (k < 0 || w.fl[k] & 3) continue; w.locate(x, z, k, o); const m = o.i, s = o.d > 0 ? 1 : -1, E = s > 0 ? w.L[m] : w.R[m], c = abs(o.d) - E, W = s > 0 ? w.WL[m] : w.WR[m]; if ((W > 47 && c > W - 2) || c > W + 3 || (s > 0 && w.join[m])) continue; const y0 = w.height(m, o.f) - w.e[m] * s * min(abs(o.d), E), g = k => k <= 0 ? y0 - w.e[m] * s * k : w.verge(m, o.f, s, min(k, W), y0).h, y = min(g(c - 12), g(c - 6), g(c), g(c + 6), g(c + 12)) - (c < 14 ? 1.4 : .6), n = v * 65 + u; if (H[n] > y) H[n] = y; }
       await new Promise(r => setTimeout(r, 0)); }
   }
-  dispose() { this.root.removeFromParent(); this.root.traverse(m => m.geometry?.dispose()); for (const e of this.near.values()) { e.tex?.dispose(); e.tex?.im?.close?.(); e.mat?.dispose(); } for (const p of this.tex.values()) p.then(m => { m.map?.dispose(); m.map?.im?.close?.(); m.dispose(); }); this.near.clear(); this.far.clear(); this.tex.clear(); this.l2 = null; this.packs = null; }
+  dispose() { this.root.removeFromParent(); this.root.traverse(m => m.geometry?.dispose()); for (const e of this.near.values()) { e.tex?.dispose(); e.tex?.im?.close?.(); e.mat?.dispose(); } for (const p of this.tex.values()) p.then(m => { m.map?.dispose(); m.map?.im?.close?.(); m.dispose(); }); this.near.clear(); this.far.clear(); this.tex.clear(); this.l2 = null; this.packs = null; this.hills = new Map(); }
   height(x, z) { // best available ground height
     const i = floor(x / T1), j = floor(-z / T1), e = this.near.get(i + '_' + j); if (!e || !e.H) return null; const lx = x - i * T1, ly = -z - j * T1, a = floor(lx / T0), b = floor(ly / T0), h0 = e.H0[`${a}${b}`]; const H = h0 || e.H, c = h0 ? 16 : 64, u = (h0 ? lx - a * T0 : lx) / c, v = (h0 ? ly - b * T0 : ly) / c, p = min(63, floor(u)), q = min(63, floor(v)), f = u - p, g = v - q, o = q * 65 + p; return H[o] * (1 - f) * (1 - g) + H[o + 1] * f * (1 - g) + H[o + 65] * (1 - f) * g + H[o + 66] * f * g;
   }
@@ -68,7 +70,7 @@ export class Terrain {
   // call once per frame; does a bounded amount of work
   update(x, z, dirx = 0, dirz = 0) {
     const R = 11000 * this.quality, ci = floor(x / T1), cj = floor(-z / T1), want = []; const rr = Math.ceil(R / T1);
-    for (let a = -rr; a <= rr; a++) for (let b = -rr; b <= rr; b++) { const i = ci + a, j = cj + b, k = i + '_' + j, dx = max(abs(x - (i + .5) * T1) - T1 / 2, 0), dz = max(abs(-z - (j + .5) * T1) - T1 / 2, 0), d = hypot(dx, dz); if (d > R) continue; if (this.nearSet.has(k)) want.push([d, k, 1]); else if (this.F.l1[k]) want.push([d, k, 0]); }
+    for (let a = -rr; a <= rr; a++) for (let b = -rr; b <= rr; b++) { const i = ci + a, j = cj + b, k = i + '_' + j, dx = max(abs(x - (i + .5) * T1) - T1 / 2, 0), dz = max(abs(-z - (j + .5) * T1) - T1 / 2, 0), d = hypot(dx, dz); if (d > R) continue; if (this.nearSet.has(k)) want.push([d, k, 1]); else if (this.l1.has(k)) want.push([d, k, 0]); }
     want.sort((p, q) => p[0] - q[0]); let work = 0;
     for (const [d, k, near] of want) {
       if (near) {
@@ -77,11 +79,11 @@ export class Terrain {
         if (e.mode !== det && work < 1) { work++; if (e.mesh) { this.root.remove(e.mesh); e.mesh.geometry.dispose(); } e.mesh = this.add(gridGeo(e.H, 64, [0, 0, 1 / 64], 90, det ? (c, r) => e.H0[`${c >> 4}${r >> 4}`] : null), e.mat, e.i * T1, -e.j * T1); e.mode = det; if (!det) { for (const m of e.l0.values()) { this.root.remove(m); m.geometry.dispose(); } e.l0.clear(); } }
         if (e.mode) for (const q in e.H0) if (!e.l0.has(q) && work < 3) { work++; const a = +q[0], b = +q[1], m = this.add(gridGeo(e.H0[q], 16, [a / 4, b / 4, 1 / 256], 25), e.mat, e.i * T1 + a * T0, -(e.j * T1 + b * T0)); m.receiveShadow = false; e.l0.set(q, m); }
       } else if (!this.far.has(k) && work < 2) {
-        work++; const e = { }; this.far.set(k, e); const [i, j] = k.split('_').map(Number), fi = floor(i / 8), fj = floor(j / 8); Promise.all([unz(this.F.l1[k], Int16Array), this.farTex(fi, fj)]).then(([a, mat]) => { if (this.far.get(k) !== e) return; e.mesh = this.add(gridGeo(dq(a, this.zb), 64, [(i - fi * 8) / 8, (j - fj * 8) / 8, 1 / 512], 90), mat, i * T1, -j * T1); });
+        work++; const e = { }; this.far.set(k, e); const [i, j] = k.split('_').map(Number), fi = floor(i / 8), fj = floor(j / 8); Promise.all([this.hill(k, fi, fj), this.farTex(fi, fj)]).then(([a, mat]) => { if (this.far.get(k) !== e) return; e.mesh = this.add(gridGeo(dq(a, this.zb), 64, [(i - fi * 8) / 8, (j - fj * 8) / 8, 1 / 512], 90), mat, i * T1, -j * T1); }).catch(() => setTimeout(() => { if (this.far.get(k) === e) this.far.delete(k); }, 3000)); // asked for again
       }
     }
     const f2 = 55000; if (!this.l2) { this.l2 = new Map(); }
-    for (const k in this.F.l2) { const [i, j] = k.split('_').map(Number), d = hypot(max(abs(x - (i + .5) * T2) - T2 / 2, 0), max(abs(-z - (j + .5) * T2) - T2 / 2, 0)); if (d < f2 && !this.l2.has(k)) { const e = {}; this.l2.set(k, e); Promise.all([unz(this.F.l2[k], Int16Array), this.farTex(i, j)]).then(([a, mat]) => { const o = (c, r) => { const q = (i * 8 + (c >> 3)) + '_' + (j * 8 + (r >> 3)); return this.nearSet.has(q) || this.F.l1[q]; }; const H = dq(a, this.zb); e.mesh = this.add(gridGeo(H, 512, [0, 0, 1 / 64], 260, o), mat, i * T2, -j * T2); }); } else if (d > f2 + 25000 && this.l2.has(k)) { const e = this.l2.get(k); if (e.mesh) { this.root.remove(e.mesh); e.mesh.geometry.dispose(); this.l2.delete(k); } } }
+    for (const k in this.F.l2) { const [i, j] = k.split('_').map(Number), d = hypot(max(abs(x - (i + .5) * T2) - T2 / 2, 0), max(abs(-z - (j + .5) * T2) - T2 / 2, 0)); if (d < f2 && !this.l2.has(k)) { const e = {}; this.l2.set(k, e); Promise.all([un(this.F.l2[k], Int16Array), this.farTex(i, j)]).then(([a, mat]) => { const o = (c, r) => { const q = (i * 8 + (c >> 3)) + '_' + (j * 8 + (r >> 3)); return this.nearSet.has(q) || this.l1.has(q); }; const H = dq(a, this.zb); e.mesh = this.add(gridGeo(H, 512, [0, 0, 1 / 64], 260, o), mat, i * T2, -j * T2); }); } else if (d > f2 + 25000 && this.l2.has(k)) { const e = this.l2.get(k); if (e.mesh) { this.root.remove(e.mesh); e.mesh.geometry.dispose(); this.l2.delete(k); } } }
     for (const [k, e] of this.near) { const d = hypot(max(abs(x - (e.i + .5) * T1) - T1 / 2, 0), max(abs(-z - (e.j + .5) * T1) - T1 / 2, 0)); if (d > R + 3000 && e.state) { for (const m of [e.mesh, ...e.l0.values()]) if (m) { this.root.remove(m); m.geometry.dispose(); } e.tex.dispose(); e.tex.im.close?.(); e.mat.dispose(); this.near.delete(k); this.onDrop?.(e); } }
     for (const [k, e] of this.far) if (e.mesh) { const [i, j] = k.split('_').map(Number); if (hypot(x - (i + .5) * T1, -z - (j + .5) * T1) > R + 7000) { this.root.remove(e.mesh); e.mesh.geometry.dispose(); this.far.delete(k); } }
   }

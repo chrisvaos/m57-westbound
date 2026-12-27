@@ -4,6 +4,12 @@ const { abs, min, max, floor, sqrt, hypot } = Math, clamp = (x, a, b) => x < a ?
 export async function unz(b64, T) {
   const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), st = new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate')); return new T(await new Response(st).arrayBuffer());
 }
+// Numbers kept as differences (tools/squeeze.mjs): s = how far back each one looks, p = bytes in each, all the low bytes first.
+export async function un(v, T) {
+  if (typeof v === 'string') return unz(v, T);
+  const u = await unz(v.b, Uint8Array), n = u.length / v.p, a = new Int32Array(n); for (let q = 0; q < v.p; q++) for (let i = 0, o = q * n; i < n; i++) a[i] |= u[o + i] << (8 * q); for (let i = 0; i < n; i++) a[i] = (a[i] >>> 1) ^ -(a[i] & 1);
+  for (const k of v.s) for (let i = k; i < n; i++) a[i] += a[i - k]; return T.from(a);
+}
 const cum = (a, k) => { const o = new Float64Array(a.length); let s = 0; for (let i = 0; i < a.length; i++) { s += a[i]; o[i] = s * k; } return o; };
 const scale = (a, k) => { const o = new Float32Array(a.length); for (let i = 0; i < a.length; i++) o[i] = a[i] * k; return o; };
 
@@ -15,10 +21,10 @@ const DIG = [.45, .50];
 export class Carriageway {
   static async load(j, step, top = {}) {
     const r = new Carriageway(); r.n = j.n; r.step = step; r.bare = !!top.bare; r.rails = top.reg === 'es'; /* the A-397 is railed at almost every drop */ r.FR = top.fr;
-    const [x, y, z, lanes, v, fl, L, R, e, WL, join, SL, SR, oi] = await Promise.all([unz(j.x, Int32Array), unz(j.y, Int32Array), unz(j.z, Int32Array), unz(j.lanes, Uint8Array), unz(j.v, Uint8Array), unz(j.fl, Uint8Array), unz(j.L, Uint16Array), unz(j.R, Uint16Array), unz(j.e, Int16Array), unz(j.WL, Uint16Array), unz(j.join, Uint8Array), unz(j.SL, Uint16Array), unz(j.SR, Uint16Array), unz(j.oi, Int32Array)]);
+    const [x, y, z, lanes, v, fl, L, R, e, WL, join, SL, SR, oi] = await Promise.all([un(j.x, Int32Array), un(j.y, Int32Array), un(j.z, Int32Array), un(j.lanes, Uint8Array), un(j.v, Uint8Array), un(j.fl, Uint8Array), un(j.L, Uint16Array), un(j.R, Uint16Array), un(j.e, Int16Array), un(j.WL, Uint16Array), un(j.join, Uint8Array), un(j.SL, Uint16Array), un(j.SR, Uint16Array), un(j.oi, Int32Array)]);
     r.X = cum(x, 0.01); const yy = cum(y, 0.01); r.Z = yy.map(q => -q); r.Y = Float64Array.from(z, q => q / 1000); r.lanes = lanes; r.vlim = v; r.fl = fl; r.L = scale(L, .01); r.R = scale(R, .01); r.e = scale(e, 1e-4); r.WL = scale(WL, .01); r.join = join; r.oi = oi;
     const n = r.n, h = (a) => { const o = new Float32Array(n * 5); for (let k = 0; k < 5; k++) for (let i = 0; i < n; i++) o[i * 5 + k] = a[k * n + i] / 20 + (top.zb ?? 1000); return o; }; r.SL = h(SL); r.SR = h(SR);
-    if (j.hl) { const [hl, hr, ct, ow, share, pf, pb] = await Promise.all([unz(j.hl, Int16Array), unz(j.hr, Int16Array), unz(j.ct, Uint16Array), unz(j.ow, Uint16Array), unz(j.share, Uint8Array), unz(j.pf, Uint8Array), unz(j.pb, Uint8Array)]); Object.assign(r, { hl: scale(hl, .01), hr: scale(hr, .01), ct: scale(ct, .01), ow: scale(ow, .01), share, pf, pb, two: true }); }
+    if (j.hl) { const [hl, hr, ct, ow, share, pf, pb] = await Promise.all([un(j.hl, Int16Array), un(j.hr, Int16Array), un(j.ct, Uint16Array), un(j.ow, Uint16Array), un(j.share, Uint8Array), un(j.pf, Uint8Array), un(j.pb, Uint8Array)]); Object.assign(r, { hl: scale(hl, .01), hr: scale(hr, .01), ct: scale(ct, .01), ow: scale(ow, .01), share, pf, pb, two: true }); }
     else { r.ct = r.ow = new Float32Array(n); r.share = r.pf = r.pb = new Uint8Array(n); r.two = false; }
     r.finish(); return r;
   }
