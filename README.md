@@ -14,7 +14,8 @@ A browser driving simulator about one engine: BMW's M57 straight-six diesel. Ten
 - **Four tyre models** you can switch between: Pacejka Magic Formula, brush, TMeasy and LuGre.
 - **An engine model** that computes torque from trapped air, fuel and friction, so altitude, turbo lag, smoke limits and heat all show up while you drive.
 - **Tunes and parts** set to the figures their makers publish, with a link to each source in the garage.
-- Free drive, commuter, quick and flat-out races, traffic, keyboard, gamepad or wheel.
+- Free drive, commuter, quick and flat-out races, traffic, keyboard, touch, gamepad or wheel.
+- **Phones:** touch controls that fit any screen. On Android the drive fills the screen sideways, Back pauses, and the phone buzzes on rumble strips and contact.
 
 ## Run it yourself
 
@@ -23,6 +24,8 @@ It is plain JavaScript modules with no build step. Serve the folder and open it:
 ```
 python3 -m http.server 8000
 ```
+
+After changing a car you can drive, run `node tools/slim.mjs <name>` to remake its lighter close-up model for phones.
 
 Checks run with Node, for example `node test/validate.mjs` (acceleration, grip and braking against road tests) or `node test/route.mjs`.
 

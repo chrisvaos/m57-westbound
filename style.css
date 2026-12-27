@@ -97,3 +97,13 @@ canvas.dyno{width:100%;height:210px;display:block;background:var(--k);border-rad
 @media(max-height:345px) and (min-width:560px){.touch #t-st,.touch #t-br,.touch #t-th{height:86px;bottom:12px}.touch #t-st i{top:9px}.touch #h-cl{bottom:104px}}
 html,.scroll,#over{overscroll-behavior:none}button,select,a,input,summary{touch-action:manipulation}body{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 #t-th,#t-br{overflow:hidden}#t-th:before,#t-br:before{content:'';position:absolute;inset:0;background:#fff5;transform-origin:50% 100%;transform:scaleY(var(--v,0))}#t-br:before{background:#ff5a4688}
+/* boxes that grow with large system text push down what is under them (hud.js, fit) */
+.touch #h-loc{margin-top:var(--dl,0)}.touch #h-pause,.touch #h-view,.touch #h-sel{margin-top:var(--db,0)}
+.touch #h-view{right:calc(18px + var(--pw,56px))}.touch #h-pause,.touch #h-view{white-space:nowrap}
+@media(max-height:480px) and (min-width:560px){.touch #h-sel{left:calc(16px + var(--pw,56px))}.touch #h-view{right:auto;left:calc(22px + var(--pw,56px) + var(--sw,170px))}}@media(min-width:761px) and (min-height:481px){.touch #h-sel{left:calc(25px + var(--pw,56px))}.touch #h-view{right:auto;left:calc(31px + var(--pw,56px) + var(--sw,170px))}}
+.tabs{overflow-x:auto;scrollbar-width:none}.tabs button{flex:none}.tabs::-webkit-scrollbar{display:none}
+a.btn{text-decoration:none;text-align:center;display:grid;place-items:center}
+@media(max-width:350px){#h-loc{gap:8px;padding:6px 7px 3px;font-size:13px}#h-loc b{font-size:15px}}
+/* a phone held sideways inside an app: as little as 260 px of height */
+@media(max-height:345px) and (min-width:560px){.touch #h-warn{bottom:104px}}
+@media(max-height:319px) and (min-width:560px){.touch #h-loc{display:none}.touch #h-pause,.touch #h-view,.touch #h-sel{top:78px}.touch #h-cl{width:166px;height:74px;bottom:102px}#over{padding-top:8px;padding-bottom:8px}#over .sign{padding:10px 18px}#over .sign:has(.tips) h2{font-size:22px}.tips{margin:4px 0 0}.tips b{font-size:15px}.tips span{font-size:13px;line-height:1.25;display:block}#over .sign:has(.tips) .invite{display:none}#over .sign:has(.tips) .btn{min-height:44px;font-size:16px;padding:7px 12px 4px}}
