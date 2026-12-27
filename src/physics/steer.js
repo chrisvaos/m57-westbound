@@ -32,7 +32,7 @@ export function handStep(cur, on, v, dt) {
 // The throttle key is all or nothing. Once the back is well out a driver's foot comes off the floor as the angle grows, and goes back down as the car straightens.
 export function footEase(v) { if (v.vf < 3) return 1; const a = abs(atan2(v.vr || 0, v.vf)); return 1 - E.F1 * clamp((a - E.F0) / .4, 0, 1); }
 // A thumb on glass. Zero is wherever it lands, so putting it down never turns the wheel; `reach` is how many pixels make full lock; the middle is fine and the ends are quick.
-export const THUMB = { CURVE: 1.8, IN: .07, OUT: .13 };
+export const THUMB = { CURVE: 1.8, IN: .04, OUT: .13 };
 export const thumbReach = (w, sens = 1) => clamp(w * .42, 60, 150) / sens;
 export const thumbZero = (x, w, reach) => clamp(x, Math.min(w / 2, reach * .5), Math.max(w / 2, w - reach * .5)); // near an end it moves in a little, to leave room on both sides
 export const thumb = (dx, reach) => { const x = clamp(dx / reach, -1, 1); return Math.sign(x) * abs(x) ** THUMB.CURVE; };
