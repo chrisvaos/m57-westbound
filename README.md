@@ -64,3 +64,5 @@ BMW is a trademark of BMW AG. BMW, the other car makers, and the tuners named in
 ## Driving with friends
 
 The Friends tab opens a room for up to eight drivers and gives you a link to share. Browsers connect to each other directly through [PeerJS](https://peerjs.com/) 1.5.5 (MIT licence), so people in a room could see each other's IP address. Nothing is contacted until someone opens or joins a room.
+
+**Drive with anyone** puts up to eight strangers on I-70 in one free drive, with no code. There is no list and no server for it: the rooms are numbered places with fixed codes on the PeerJS server. The first person to take a place hosts it, later ones join, a full room sends people to the next place, and when a host leaves the others pick a new one and carry on from where they were. Typed names are not sent, everyone is a number, cars pass through each other, and the game warns about IP addresses before the first drive. Adding `#open` to the address opens that screen directly.

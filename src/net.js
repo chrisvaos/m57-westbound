@@ -6,6 +6,8 @@ const { min, max, abs, floor, hypot, exp, sqrt } = Math, clamp = (x, a, b) => x 
 export const LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/+esm', PRE = 'm57w-', PROTO = 1, MOST = 8, NP = 23, NT = 8;
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const newCode = () => [...crypto.getRandomValues(new Uint8Array(6))].map(b => ABC[b % ABC.length]).join('');
+// Open rooms, for people who do not know each other: numbered places with fixed codes, so no list and no server of our own are needed. Codes made by newCode never contain an O. A copy running on this computer keeps to its own places.
+export const PLACES = 20, OPEN = { route: 'i70', mode: 'free', dist: 0, traffic: 1, light: 'morning', wet: 0, touch: false }, placeCode = (n, host = globalThis.location?.hostname) => (/^(localhost|127\.0\.0\.1)$/.test(host || '') ? 'OTRY' : 'OPEN') + PROTO.toString(36).toUpperCase() + n.toString(36).toUpperCase();
 export const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 // ---- nothing that arrives from another browser is used before it has been through these ----
 const num = (x, a, b, d) => typeof x === 'number' && isFinite(x) ? clamp(x, a, b) : d, pick = (x, L, d) => L.includes(x) ? x : d;
@@ -21,15 +23,17 @@ export const cleanDeck = L => Array.isArray(L) ? L.slice(0, 40).filter(k => Obje
 
 export class Room {
   // on: { change, load, go, end, fin, error }. now() can be replaced in tests.
-  constructor({ on = {}, routes = ['i70'], lib = null, now = () => performance.now() }) { this.on = on; this.routes = routes; this.lib = lib; this.now = now; this.who = new Map(); this.links = new Map(); this.spare = new Map(); this.run = 0; this.phase = 'off'; this.host = false; this.id = 0; this.off = 0; this.rtt = 0; this.pings = []; this.set = cleanSet({}, routes); this.last = {}; this.tT = 0; this.tP = 0; this.goAt = 0; this.ready = new Set(); this.fins = new Map(); }
+  constructor({ on = {}, routes = ['i70'], lib = null, now = () => performance.now(), pub = false }) { this.on = on; this.pub = pub; /* an open room: fixed rules, and nobody's typed name is sent or shown */ this.routes = routes; this.lib = lib; this.now = now; this.who = new Map(); this.links = new Map(); this.spare = new Map(); this.run = 0; this.phase = 'off'; this.host = false; this.id = 0; this.off = 0; this.rtt = 0; this.pings = []; this.set = cleanSet({}, routes); this.last = {}; this.tT = 0; this.tP = 0; this.goAt = 0; this.ready = new Set(); this.fins = new Map(); }
   get live() { return this.phase === 'lobby' || this.phase === 'load' || this.phase === 'drive'; }
+  rules(s) { const c = cleanSet(s, this.routes); return this.pub ? { ...c, ...OPEN } : c; }
+  card(id, m) { const c = cleanCar(m); if (this.pub) c.name = `Driver ${id}`; return { id, ...c }; }
   time() { return this.now() + this.off; } // the host's clock
   async peer(id) { const Peer = this.lib || (await import(LIB)).Peer; return new Promise((ok, no) => { const p = this.p = id ? new Peer(id, { debug: 0 }) : new Peer({ debug: 0 }), t = setTimeout(() => { p.destroy(); no(new Error('timeout')); }, 15000); p.on('open', () => { clearTimeout(t); ok(p); }); p.on('error', e => { clearTimeout(t); if (this.phase === 'dial') no(e); else if (e.type !== 'peer-unavailable') console.warn('room', e.type); }); p.on('disconnected', () => { if (this.p === p && !p.destroyed && this.host && this.live) setTimeout(() => { try { p.disconnected && !p.destroyed && p.reconnect(); } catch { } }, 1500); }); }); }
   // ---- opening and joining ----
-  async open(me, set) {
-    this.phase = 'dial'; this.host = true; this.id = 1; this.next = 2; this.set = cleanSet(set, this.routes);
-    for (let k = 0; ; k++) { this.code = newCode(); try { await this.peer(PRE + this.code); break; } catch (e) { this.p?.destroy(); if (e.type === 'unavailable-id' && k < 4) continue; this.phase = 'off'; throw e; } }
-    this.who.set(1, { id: 1, ...cleanCar(me) }); this.phase = 'lobby'; this.p.on('connection', c => this.incoming(c)); this.beat = setInterval(() => this.pulse(), 2000); this.on.change?.(); return this.code;
+  async open(me, set, code = '') { // with a code: that place or nothing
+    this.phase = 'dial'; this.host = true; this.id = 1; this.next = 2; this.set = this.rules(set);
+    for (let k = code ? 4 : 0; ; k++) { this.code = code || newCode(); try { await this.peer(PRE + this.code); break; } catch (e) { this.p?.destroy(); if (e.type === 'unavailable-id' && k < 4) continue; this.phase = 'off'; throw e; } }
+    this.who.set(1, this.card(1, me)); this.phase = 'lobby'; this.p.on('connection', c => this.incoming(c)); this.beat = setInterval(() => this.pulse(), 2000); this.on.change?.(); return this.code;
   }
   incoming(c) {
     const link = () => [...this.links.values()].find(l => l.peer === c.peer); if (c.label === 'pos') { this.spare.set(c.peer, c); const l = link(); if (l) l.pos = c; c.on('data', d => { const L = link(); if (L) this.packet(d, L.id); }); c.on('close', () => this.spare.delete(c.peer)); return; }
@@ -37,8 +41,8 @@ export class Room {
     let L = null; c.on('data', m => {
       if (!m || typeof m !== 'object') return;
       if (!L) { if (m.t !== 'hi') return; const no = m.v !== PROTO ? 'version' : this.who.size >= MOST ? 'full' : link() ? 'twice' : ''; if (no) { c.send({ t: 'no', why: no }); setTimeout(() => c.close(), 800); return; }
-        L = { id: this.next++, peer: c.peer, ctl: c, pos: this.spare.get(c.peer) || null, seen: this.now() }; this.links.set(L.id, L); this.who.set(L.id, { id: L.id, ...cleanCar(m) }); c.send({ t: 'you', id: L.id }); this.roster(); if (this.phase === 'drive' && this.set.mode === 'free') this.late(L); return; }
-      L.seen = this.now(); if (m.t === 'car') { this.who.set(L.id, { ...this.who.get(L.id), ...cleanCar(m) }); this.roster(); }
+        L = { id: this.next++, peer: c.peer, ctl: c, pos: this.spare.get(c.peer) || null, seen: this.now() }; this.links.set(L.id, L); this.who.set(L.id, this.card(L.id, m)); c.send({ t: 'you', id: L.id }); this.roster(); if (this.phase === 'drive' && this.set.mode === 'free') this.late(L); return; }
+      L.seen = this.now(); if (m.t === 'car') { this.who.set(L.id, this.card(L.id, m)); this.roster(); }
       else if (m.t === 'ping') c.send({ t: 'pong', a: num(m.a, -1e15, 1e15, 0), b: this.now() });
       else if (m.t === 'ready' && m.n === this.run) { this.ready.add(L.id); this.check(L); }
       else if (m.t === 'fin' && m.n === this.run) this.finish(L.id, num(m.time, 1, 86400, 0));
@@ -47,42 +51,44 @@ export class Room {
     });
     c.on('close', () => L && this.gone(L.id)); c.on('error', () => L && this.gone(L.id));
   }
-  async join(code, me) {
+  async join(code, me, patience = 20000) {
     this.phase = 'dial'; this.host = false; this.code = cleanCode(code); let p; try { p = await this.peer(); } catch (e) { this.p?.destroy(); this.phase = 'off'; throw e; }
     await new Promise((ok, no) => {
-      const fail = e => { clearTimeout(t); if (this.phase !== 'dial') return; this.phase = 'off'; p.destroy(); no(e instanceof Error ? e : new Error(e)); }, t = setTimeout(() => fail('blocked'), 20000); p.on('error', e => fail(Object.assign(new Error(e.type), { type: e.type })));
+      const fail = e => { clearTimeout(t); if (this.phase !== 'dial') return; this.phase = 'off'; p.destroy(); no(e instanceof Error ? e : new Error(e)); }, t = setTimeout(() => fail('blocked'), patience); p.on('error', e => fail(Object.assign(new Error(e.type), { type: e.type })));
       const c = this.ctl = p.connect(PRE + this.code, { label: 'ctl', reliable: true, serialization: 'json' }), o = this.pos = p.connect(PRE + this.code, { label: 'pos', reliable: false, serialization: 'raw' });
-      o.on('data', d => this.packet(d, 1)); c.on('open', () => c.send({ t: 'hi', v: PROTO, ...cleanCar(me) })); c.on('close', () => { fail('closed'); this.lost(); });
+      o.on('data', d => this.packet(d, 1)); c.on('open', () => { const { id, ...x } = this.card(0, me); c.send({ t: 'hi', v: PROTO, ...x }); }); c.on('close', () => { fail('closed'); this.lost(); });
       c.on('data', m => { if (!m || typeof m !== 'object') return; this.heard = this.now(); if (m.t === 'no') { fail(pick(m.why, ['version', 'full', 'twice'], 'closed')); return; } if (m.t === 'you') { this.id = floor(num(m.id, 2, 1e6, 0)); this.phase = 'lobby'; clearTimeout(t); this.beat = setInterval(() => this.pulse(), 2000); for (let k = 0; k < 6; k++) setTimeout(() => this.ping(), 60 + k * 180); ok(); return; } if (this.id) this.told(m); });
     }); this.on.change?.();
   }
   told(m) {
+    if (m.t === 'over') { this.lost(); return; } // the host is closing the room
     if (m.t === 'pong') { const n = this.now(), r = n - num(m.a, -1e15, 1e15, n); if (r < 0 || r > 8000) return; this.pings.push([r, num(m.b, -1e15, 1e15, n) - (num(m.a, -1e15, 1e15, n) + n) / 2]); if (this.pings.length > 12) this.pings.shift(); const b = this.pings.reduce((a, q) => q[0] < a[0] ? q : a); this.rtt = b[0]; this.off = b[1]; return; }
-    if (m.t === 'room') { const W = new Map(); for (const w of Array.isArray(m.who) ? m.who.slice(0, MOST) : []) if (Number.isInteger(w?.id)) W.set(w.id, { id: w.id, ...cleanCar(w) }); const left = [...this.who.keys()].filter(k => !W.has(k)); this.who = W; this.set = cleanSet(m.set, this.routes); this.busy = !!m.busy; for (const id of left) this.on.left?.(id); this.on.change?.(); return; }
-    if (m.t === 'load') { this.run = floor(num(m.n, 0, 1e9, 0)); this.set = cleanSet(m.set, this.routes); this.order = (Array.isArray(m.order) ? m.order : []).filter(k => this.who.has(k)); this.deck = cleanDeck(m.deck); this.at = typeof m.at === 'number' ? num(m.at, 0, 1e7, 0) : null; this.phase = 'load'; this.goAt = 0; this.fins.clear(); this.last = {}; this.on.load?.(); return; }
+    if (m.t === 'room') { const W = new Map(); for (const w of Array.isArray(m.who) ? m.who.slice(0, MOST) : []) if (Number.isInteger(w?.id)) W.set(w.id, this.card(w.id, w)); const left = [...this.who.keys()].filter(k => !W.has(k)); this.who = W; this.set = this.rules(m.set); this.busy = !!m.busy; for (const id of left) this.on.left?.(id); this.on.change?.(); return; }
+    if (m.t === 'load') { this.run = floor(num(m.n, 0, 1e9, 0)); this.set = this.rules(m.set); this.order = (Array.isArray(m.order) ? m.order : []).filter(k => this.who.has(k)); this.deck = cleanDeck(m.deck); this.at = typeof m.at === 'number' ? num(m.at, 0, 1e7, 0) : null; this.phase = 'load'; this.goAt = 0; this.fins.clear(); this.last = {}; this.on.load?.(); return; }
     if (m.n !== this.run) return;
     if (m.t === 'bump') { this.on.bump?.(m.from, vec(m.dv, 40), vec(m.dw, 15)); return; } if (m.t === 'go') { this.goAt = num(m.at, 0, 1e15, 0); this.phase = 'drive'; this.on.go?.(); } else if (m.t === 'fin') { this.fins.set(m.id, num(m.time, 1, 86400, 0)); this.on.fin?.(m.id, this.fins.get(m.id)); } else if (m.t === 'end') { this.phase = 'lobby'; this.on.end?.(); this.on.change?.(); }
   }
   // ---- the host's side of a run ----
   roster() { this.all({ t: 'room', set: this.set, who: [...this.who.values()], busy: this.phase !== 'lobby' }); this.on.change?.(); }
   all(m, but) { for (const l of this.links.values()) if (l.id !== but && l.ctl.open) try { l.ctl.send(m); } catch { } }
-  settings(s) { if (!this.host) return; const a = JSON.stringify(this.set); this.set = cleanSet(s, this.routes); if (JSON.stringify(this.set) !== a) this.roster(); }
-  begin(deck) { this.run++; this.phase = 'load'; this.deck = cleanDeck(deck); this.order = [...this.who.keys()].sort((a, b) => ((a * 7 + this.run * 3) % 11) - ((b * 7 + this.run * 3) % 11) || a - b); this.at = null; this.goAt = 0; this.ready.clear(); this.fins.clear(); this.last = {}; this.roster(); this.all({ t: 'load', n: this.run, set: this.set, order: this.order, deck: this.deck }); const n = this.run; clearTimeout(this.slow); this.slow = setTimeout(() => { if (this.run === n && this.phase === 'load') this.go(); }, 60000); this.on.load?.(); }
+  settings(s) { if (!this.host) return; const a = JSON.stringify(this.set); this.set = this.rules(s); if (JSON.stringify(this.set) !== a) this.roster(); }
+  begin(deck, at = null) { // at: how far along the road to start, when a drive is being carried on
+    this.run++; this.phase = 'load'; this.deck = cleanDeck(deck); this.order = [...this.who.keys()].sort((a, b) => ((a * 7 + this.run * 3) % 11) - ((b * 7 + this.run * 3) % 11) || a - b); this.at = at; this.goAt = 0; this.ready.clear(); this.fins.clear(); this.last = {}; this.roster(); this.all({ t: 'load', n: this.run, set: this.set, order: this.order, deck: this.deck, ...(at === null ? {} : { at }) }); const n = this.run; clearTimeout(this.slow); this.slow = setTimeout(() => { if (this.run === n && this.phase === 'load') this.go(); }, 60000); this.on.load?.(); }
   late(L) { L.ctl.send({ t: 'load', n: this.run, set: this.set, order: [...this.who.keys()], deck: this.deck, at: this.whereabouts?.() ?? 0 }); }
-  check(L) { if (this.phase === 'drive') { L?.ctl.send({ t: 'go', n: this.run, at: this.goAt }); return; } if (this.phase === 'load' && [...this.who.keys()].every(k => this.ready.has(k))) this.go(); }
-  go() { clearTimeout(this.slow); this.goAt = this.now() + (this.set.mode === 'race' ? 3500 : 300); this.phase = 'drive'; this.all({ t: 'go', n: this.run, at: this.goAt }); this.on.go?.(); }
+  check(L) { if (this.phase === 'drive') { L?.ctl.send({ t: 'go', n: this.run, at: this.goAt }); return; } if (this.phase === 'load' && this.order.every(k => !this.who.has(k) || this.ready.has(k))) this.go(); }
+  go() { clearTimeout(this.slow); this.goAt = this.now() + (this.set.mode === 'race' ? 3500 : 300); this.phase = 'drive'; this.all({ t: 'go', n: this.run, at: this.goAt }); this.on.go?.(); if (this.set.mode === 'free') for (const l of this.links.values()) if (!this.order.includes(l.id)) this.late(l); /* came in while the others were loading */ }
   end() { if (!this.host) return; clearTimeout(this.slow); this.phase = 'lobby'; this.all({ t: 'end', n: this.run }); this.on.end?.(); this.roster(); }
   finish(id, time) { if (!time || this.fins.has(id)) return; this.fins.set(id, time); this.all({ t: 'fin', n: this.run, id, time }); if (id !== this.id) this.on.fin?.(id, time); }
   gone(id) { const l = this.links.get(id); if (!l) return; this.links.delete(id); this.who.delete(id); try { l.ctl.close(); l.pos?.close(); } catch { } this.ready.delete(id); this.on.left?.(id); this.roster(); if (this.phase === 'load') this.check(); }
   // ---- both sides ----
   loaded() { if (this.host) { this.ready.add(1); this.check(); } else this.ctl.send({ t: 'ready', n: this.run }); }
   done(time) { if (this.host) this.finish(1, time); else { this.fins.set(this.id, time); this.ctl.send({ t: 'fin', n: this.run, time }); } }
-  mine(me) { const c = cleanCar(me), was = this.who.get(this.id); if (!was || !this.live) return; const n = { id: this.id, ...c }; if (JSON.stringify(n) === JSON.stringify(was)) return; this.who.set(this.id, n); if (this.host) this.roster(); else this.ctl.send({ t: 'car', ...c }); }
+  mine(me) { const was = this.who.get(this.id); if (!was || !this.live) return; const n = this.card(this.id, me), { id, ...c } = n; if (JSON.stringify(n) === JSON.stringify(was)) return; this.who.set(this.id, n); if (this.host) this.roster(); else this.ctl.send({ t: 'car', ...c }); }
   tell(m) { if (!this.host && this.ctl?.open) this.ctl.send({ ...m, n: this.run }); }
   ping() { if (this.ctl?.open) this.ctl.send({ t: 'ping', a: this.now() }); }
   pulse() { if (this.host) { for (const l of [...this.links.values()]) if (this.now() - l.seen > 25000) this.gone(l.id); } else { this.ping(); if (this.now() - this.heard > 25000) this.lost(); } }
   lost() { if (!this.live) return; this.leave(); this.on.closed?.(); }
-  leave() { if (this.phase === 'off') return; this.phase = 'off'; clearInterval(this.beat); clearTimeout(this.slow); if (!this.host && this.ctl?.open) try { this.ctl.send({ t: 'bye' }); } catch { } const p = this.p; setTimeout(() => p?.destroy(), 250); this.who.clear(); this.links.clear(); this.on.change?.(); }
+  leave() { if (this.phase === 'off') return; this.phase = 'off'; clearInterval(this.beat); clearTimeout(this.slow); if (this.host) this.all({ t: 'over' }); else if (this.ctl?.open) try { this.ctl.send({ t: 'bye' }); } catch { } const p = this.p; setTimeout(() => p?.destroy(), 250); this.who.clear(); this.links.clear(); this.on.change?.(); }
   // When two players touch, the one with the lower number works the collision out for both cars and sends the other its share, so no momentum is made or lost on the way.
   bump(to, dv, dw) { const m = { t: 'bump', to, dv, dw }; if (this.host) this.shove(1, m); else this.tell(m); }
   shove(from, m) { if (m.to === 1 && from !== 1) this.on.bump?.(from, vec(m.dv, 40), vec(m.dw, 15)); else { const l = this.links.get(m.to); if (l && l.id !== from) l.ctl.send({ t: 'bump', n: this.run, from, dv: vec(m.dv, 40), dw: vec(m.dw, 15) }); } }
@@ -92,11 +98,31 @@ export class Room {
   }
   shout(b, but) { if (this.host) { for (const l of this.links.values()) if (l.id !== but && l.pos?.open) try { l.pos.send(b); } catch { } } else if (this.pos?.open) try { this.pos.send(b); } catch { } }
   packet(d, from) {
-    const b = d instanceof ArrayBuffer ? d : ArrayBuffer.isView(d) ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : null; if (!b || b.byteLength % 8 || b.byteLength < 32 || b.byteLength > 4096) return; const a = new Float64Array(b); for (const x of a) if (!isFinite(x)) return; if (a[2] !== this.run) return;
+    const b = d instanceof ArrayBuffer ? d : ArrayBuffer.isView(d) ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : null; if (!b || b.byteLength % 8 || b.byteLength < 32 || b.byteLength > 4096) return; const a = new Float64Array(b); for (const x of a) if (!isFinite(x)) return; if (!this.host) this.heard = this.now(); else { const l = this.links.get(from); if (l) l.seen = this.now(); } if (a[2] !== this.run) return;
     if (a[0] === 1 && a.length === NP) { if (this.host) { a[1] = from; this.shout(b, from); } else if (!this.who.has(a[1]) || a[1] === this.id) return; const Q = hypot(a[7], a[8], a[9], a[10]); if (abs(Q - 1) > .05 || hypot(a[11], a[12], a[13]) > 160 || hypot(a[14], a[15], a[16]) > 60 || hypot(a[4], a[6]) > 1e7) return; if (this.last[a[1]]?.[3] >= a[3]) return; if (a[3] > this.time() + 1500) return; this.last[a[1]] = a; this.on.pos?.(a[1], a); }
     else if (a[0] === 2 && !this.host && (a.length - 4) % NT === 0 && !(this.tT > a[3])) { this.tT = a[3]; this.on.traffic?.(a); }
   }
   sendTraffic(C) { const T = this.time(); if (T - (this.tS || 0) < 195 || !this.links.size) return; this.tS = T; const a = new Float64Array(4 + C.length * NT); a.set([2, 0, this.run, T]); C.forEach((t, i) => { const b = t.b, f = (t.dead ? 1 : 0) | (t.eb ? 2 : 0) | (b ? 4 : 0) | (t.brk ? 8 : 0); a.set(b ? [f, b.x, b.z, b.yaw, b.vx, b.vz, b.w, 0] : [f, t.s, t.d, t.v, t.ang, 0, 0, 0], 4 + i * NT); }); this.shout(a.buffer); }
+}
+
+// ---- finding an open room ----
+// Take the first place if it is free, which makes this player its host; otherwise join whoever has it; if that room is full or out of reach, try the next place.
+// make() gives a new Room for every attempt, so nothing left over from a failed one can disturb the next.
+export async function meet({ make, me, set = {}, ok = () => true, wait = ms => new Promise(r => setTimeout(r, ms)), patience = 12000, places = PLACES }) {
+  const quit = R => { R?.leave(); throw Object.assign(new Error('quit'), { type: 'quit' }); }, claim = async n => { const R = make(); try { await R.open(me, set, placeCode(n)); return R; } catch (e) { if (e.type === 'unavailable-id') return null; throw e; } }; let far = false;
+  for (let n = 1; n <= places; n++) for (let k = 0; k < 4; k++) {
+    if (!ok()) quit(); const H = await claim(n); if (!ok()) quit(H);
+    if (H) { // The first place can empty while people are still in the second. Look there before settling down alone.
+      if (n < places) { let N; try { N = await claim(n + 1); } catch { } if (N) N.leave(); else if (N === null) { const J = make(); let got = false; try { await J.join(placeCode(n + 1), me, patience / 2); got = true; } catch { } if (got) { if (!ok()) { H.leave(); quit(J); } if (H.who.size > 1) J.leave(); else { H.leave(); return J; } } } }
+      if (!ok()) quit(H); return H;
+    }
+    const R = make(); try { await R.join(placeCode(n), me, patience); } catch (e) {
+      const w = e.type || e.message; if (w === 'peer-unavailable' || w === 'closed') { await wait(300 + Math.random() * 900); continue; } // its host has just left
+      if (w === 'blocked') far = true; if (['full', 'version', 'blocked', 'twice'].includes(w)) break; throw e;
+    }
+    if (!ok()) quit(R); return R;
+  }
+  throw Object.assign(new Error('none'), { type: far ? 'blocked' : 'crowded' });
 }
 
 // ---- carrying another player's car forward between packets ----
