@@ -156,6 +156,7 @@ export function rivalBuild(cfg, car, i) {
 }
 // Which cars line up. Flat out brings the quickest ones for their weight; the other levels take a turn through the whole range.
 export function rivalCars(cfg, n) {
+  if (cfg.field) return cfg.field.slice(0, n).map(([id, b]) => [carBy(id), { ...defaultBuild(), ...b }]); // a campaign event brings its own
   if (cfg.level !== 'fast') return Array.from({ length: n }, (_, i) => { const c = CARS[(i * 3 + cfg.car.length + cfg.section) % CARS.length]; return [c, rivalBuild(cfg, c, i)]; });
   const P = c => c.pub.hp / c.mass * (c.drive === 'awd' ? .97 : 1);
   return [...CARS].sort((a, b) => P(b) - P(a)).slice(0, n).map((c, i) => [c, rivalBuild(cfg, c, i)]).reverse();
